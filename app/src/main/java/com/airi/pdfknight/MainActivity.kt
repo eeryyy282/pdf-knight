@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
                         onToggleAdvancedOptions = viewModel::onToggleAdvancedOptions,
                         onGrayscaleChanged = viewModel::onGrayscaleChanged,
                         onStartCompressionClick = viewModel::onStartCompression,
+                        onCancelValidatingClick = viewModel::onCancelValidating,
                         onCancelCompressionClick = viewModel::onCancelCompression,
                         onOpenPreviewClick = viewModel::onOpenPreview,
                         onClosePreviewClick = viewModel::onClosePreview,
@@ -153,6 +154,7 @@ class MainActivity : ComponentActivity() {
                         onAdjustSettingsClick = viewModel::onAdjustSettings,
                         onCompressAnotherClick = viewModel::onCompressAnother,
                         onDismissError = viewModel::onDismissError,
+                        onExitAppClick = { finish() },
                         isEntranceReady = !showComposeSplash,
                     )
 

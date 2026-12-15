@@ -347,6 +347,89 @@ class CompressionViewModelTest {
             eventJob.cancel()
         }
 
+    @Test
+    fun hasSavedResult_tracksSaveSuccessFailureAndResetsOnNewCompression() =
+        runTest(testDispatcher) {
+            val sourceFile = tempFolder.newFile("saved_flag_src.pdf")
+            val outputFile = tempFolder.newFile("saved_flag_out.pdf")
+            val fileStore = FakePdfFileStore(ImportedPdfFile(sourceFile, "Proposal.pdf"))
+            val inspector = FakePdfInspector(
+                PdfDocumentInfo(displayName = "Proposal.pdf", sizeBytes = 1_500_000L, pageCount = 4),
+            )
+            val engine = FakeCompressionEngine(
+                result = CompressionResult(
+                    outputFile = outputFile,
+                    originalBytes = 1_500_000L,
+                    compressedBytes = 430_000L,
+                    pageCount = 4,
+                    status = CompressionStatus.TEXT_PRESERVED,
+                ),
+            )
+            val viewModel = createViewModel(fileStore, inspector, engine)
+
+            viewModel.onPdfPicked(createTestUri())
+            advanceUntilIdle()
+            viewModel.onStartCompression()
+            advanceUntilIdle()
+
+            var resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+            assertFalse(resultState.hasSavedResult)
+
+            fileStore.exportFailure = IOException("Permission denied")
+            viewModel.onSaveDestinationPicked(createTestUri())
+            advanceUntilIdle()
+            resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+            assertFalse(resultState.hasSavedResult)
+
+            fileStore.exportFailure = null
+            viewModel.onSaveDestinationPicked(createTestUri())
+            advanceUntilIdle()
+            resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+            assertTrue(resultState.hasSavedResult)
+
+            viewModel.onAdjustSettings()
+            viewModel.onStartCompression()
+            advanceUntilIdle()
+            resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+            assertFalse(resultState.hasSavedResult)
+        }
+
+    @Test
+    fun onCancelValidating_cancelsActiveImportCleansTempFileAndReturnsIdle() =
+        runTest(testDispatcher) {
+            val sourceFile = tempFolder.newFile("validating_src.pdf")
+            val fileStore = FakePdfFileStore(ImportedPdfFile(sourceFile, "Pending.pdf"))
+            val inspectStarted = CompletableDeferred<Unit>()
+            val inspectGate = CompletableDeferred<Unit>()
+            var inspectCancelled = false
+            val inspector = FakePdfInspector(
+                onInspect = { _, _ ->
+                    inspectStarted.complete(Unit)
+                    try {
+                        inspectGate.await()
+                    } finally {
+                        inspectCancelled = true
+                    }
+                    error("Should not complete after cancellation")
+                },
+            )
+            val viewModel = createViewModel(fileStore, inspector, FakeCompressionEngine())
+
+            viewModel.onPdfPicked(createTestUri())
+            testDispatcher.scheduler.runCurrent()
+            inspectStarted.await()
+
+            val validating = viewModel.uiState.value as CompressionUiState.Validating
+            assertEquals("Pending.pdf", validating.displayName)
+
+            viewModel.onCancelValidating()
+            advanceUntilIdle()
+
+            assertTrue(inspectCancelled)
+            assertTrue(fileStore.deletedFiles.contains(sourceFile))
+            assertEquals(CompressionUiState.Idle(), viewModel.uiState.value)
+        }
+
     private fun createViewModel(
         fileStore: PdfFileStore,
         inspector: PdfInspector,
@@ -388,8 +471,10 @@ class CompressionViewModelTest {
     private class FakePdfInspector(
         private val info: PdfDocumentInfo = PdfDocumentInfo("doc.pdf", 1_000_000L, 1),
         private val failure: Throwable? = null,
+        private val onInspect: (suspend (File, String) -> PdfDocumentInfo)? = null,
     ) : PdfInspector {
         override suspend fun inspect(file: File, displayName: String): PdfDocumentInfo {
+            onInspect?.let { return it(file, displayName) }
             failure?.let { throw it }
             return info
         }

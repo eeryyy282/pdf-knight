@@ -108,6 +108,7 @@ sealed interface CompressionUiState {
         val result: CompressionResult,
         val isPreviewOpen: Boolean = false,
         val isSaving: Boolean = false,
+        val hasSavedResult: Boolean = false,
     ) : CompressionUiState
 }
 
@@ -181,6 +182,15 @@ class CompressionViewModel(
                 _uiState.value = CompressionUiState.Idle(error = CompressionUiError.GENERIC)
             }
         }
+    }
+
+    fun onCancelValidating() {
+        if (_uiState.value !is CompressionUiState.Validating) return
+        importJob?.cancel()
+        importJob = null
+        cleanupWorkingFiles()
+        lastFileSelectedState = null
+        _uiState.value = CompressionUiState.Idle()
     }
 
     fun onPresetSelected(kb: Int) {
@@ -358,7 +368,7 @@ class CompressionViewModel(
                 fileStore.exportToUri(current.result.outputFile, destinationUri)
                 _uiState.update { state ->
                     if (state is CompressionUiState.ResultReady) {
-                        state.copy(isSaving = false)
+                        state.copy(isSaving = false, hasSavedResult = true)
                     } else {
                         state
                     }

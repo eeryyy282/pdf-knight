@@ -1,5 +1,7 @@
 package com.airi.pdfknight.ui.home
 
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -57,7 +59,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -117,6 +123,7 @@ fun HomeScreen(
     onToggleAdvancedOptions: () -> Unit,
     onGrayscaleChanged: (Boolean) -> Unit,
     onStartCompressionClick: () -> Unit,
+    onCancelValidatingClick: () -> Unit,
     onCancelCompressionClick: () -> Unit,
     onOpenPreviewClick: () -> Unit,
     onClosePreviewClick: () -> Unit,
@@ -125,10 +132,51 @@ fun HomeScreen(
     onAdjustSettingsClick: () -> Unit,
     onCompressAnotherClick: () -> Unit,
     onDismissError: () -> Unit,
+    onExitAppClick: () -> Unit,
     modifier: Modifier = Modifier,
     isEntranceReady: Boolean = true,
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
+    val coroutineScope = rememberCoroutineScope()
+    val pressBackAgainMessage = stringResource(R.string.snackbar_press_back_again_exit)
+    var pendingConfirmation by remember { mutableStateOf<PendingConfirmation?>(null) }
+    var lastIdleBackPressMs by remember { mutableLongStateOf(-IDLE_BACK_EXIT_WINDOW_MS) }
+
+    LaunchedEffect(uiState::class) {
+        pendingConfirmation = null
+        lastIdleBackPressMs = -IDLE_BACK_EXIT_WINDOW_MS
+    }
+
+    BackHandler(
+        enabled = isEntranceReady &&
+            pendingConfirmation == null &&
+            !(uiState is CompressionUiState.ResultReady && uiState.isPreviewOpen),
+    ) {
+        when (uiState) {
+            is CompressionUiState.Validating -> onCancelValidatingClick()
+            is CompressionUiState.FileSelected -> {
+                pendingConfirmation = PendingConfirmation.LEAVE_FILE_SELECTED
+            }
+            is CompressionUiState.Compressing -> {
+                pendingConfirmation = PendingConfirmation.CANCEL_COMPRESSION
+            }
+            is CompressionUiState.ResultReady -> {
+                pendingConfirmation = PendingConfirmation.ADJUST_TARGET_FROM_RESULT
+            }
+            is CompressionUiState.Idle -> {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastIdleBackPressMs <= IDLE_BACK_EXIT_WINDOW_MS) {
+                    onExitAppClick()
+                } else {
+                    lastIdleBackPressMs = now
+                    coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(pressBackAgainMessage)
+                    }
+                }
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -195,15 +243,21 @@ fun HomeScreen(
                 )
                 is CompressionUiState.Compressing -> CompressingContent(
                     state = state,
-                    onCancelClick = onCancelCompressionClick,
+                    onCancelClick = {
+                        pendingConfirmation = PendingConfirmation.CANCEL_COMPRESSION
+                    },
                 )
                 is CompressionUiState.ResultReady -> ResultReadyContent(
                     state = state,
                     onSavePdfClick = onSavePdfClick,
                     onOpenPreviewClick = onOpenPreviewClick,
                     onSharePdfClick = onSharePdfClick,
-                    onAdjustSettingsClick = onAdjustSettingsClick,
-                    onCompressAnotherClick = onCompressAnotherClick,
+                    onAdjustSettingsClick = {
+                        pendingConfirmation = PendingConfirmation.ADJUST_TARGET_FROM_RESULT
+                    },
+                    onCompressAnotherClick = {
+                        pendingConfirmation = PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT
+                    },
                 )
             }
         }
@@ -215,8 +269,38 @@ fun HomeScreen(
                 onDismiss = onClosePreviewClick,
             )
         }
+
+        val activeConfirmation = pendingConfirmation
+        if (activeConfirmation != null) {
+            val hasSavedResult = (uiState as? CompressionUiState.ResultReady)?.hasSavedResult == true
+            KnightConfirmationSheet(
+                pending = activeConfirmation,
+                hasSavedResult = hasSavedResult,
+                onDismiss = { pendingConfirmation = null },
+                onPrimaryAction = {
+                    val needsSaveFirst = !hasSavedResult &&
+                        (activeConfirmation == PendingConfirmation.ADJUST_TARGET_FROM_RESULT ||
+                            activeConfirmation == PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT)
+                    pendingConfirmation = null
+                    if (needsSaveFirst) {
+                        onSavePdfClick()
+                    }
+                },
+                onSecondaryConfirm = {
+                    pendingConfirmation = null
+                    when (activeConfirmation) {
+                        PendingConfirmation.LEAVE_FILE_SELECTED,
+                        PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT -> onCompressAnotherClick()
+                        PendingConfirmation.CANCEL_COMPRESSION -> onCancelCompressionClick()
+                        PendingConfirmation.ADJUST_TARGET_FROM_RESULT -> onAdjustSettingsClick()
+                    }
+                },
+            )
+        }
     }
 }
+
+private const val IDLE_BACK_EXIT_WINDOW_MS = 2000L
 
 @Composable
 private fun IdleHomeContent(
@@ -857,6 +941,7 @@ private fun HomeScreenPreviewShell(uiState: CompressionUiState) {
             onToggleAdvancedOptions = {},
             onGrayscaleChanged = {},
             onStartCompressionClick = {},
+            onCancelValidatingClick = {},
             onCancelCompressionClick = {},
             onOpenPreviewClick = {},
             onClosePreviewClick = {},
@@ -865,6 +950,7 @@ private fun HomeScreenPreviewShell(uiState: CompressionUiState) {
             onAdjustSettingsClick = {},
             onCompressAnotherClick = {},
             onDismissError = {},
+            onExitAppClick = {},
         )
     }
 }

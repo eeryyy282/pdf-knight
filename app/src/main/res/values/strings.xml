@@ -69,4 +69,25 @@
     <string name="cd_previous_page">Halaman sebelumnya</string>
     <string name="cd_next_page">Halaman berikutnya</string>
     <string name="cd_dismiss_error">Tutup pesan</string>
+    <string name="snackbar_press_back_again_exit">Tekan kembali sekali lagi untuk keluar</string>
+    <string name="confirm_leave_file_title">Kembali ke halaman awal?</string>
+    <string name="confirm_leave_file_message">Berkas PDF yang dipilih akan dilepas dan pengaturan target direset.</string>
+    <string name="confirm_leave_file_confirm">Ya, Kembali</string>
+    <string name="confirm_stay">Tetap di Sini</string>
+    <string name="confirm_cancel_compression_title">Batalkan proses kompresi?</string>
+    <string name="confirm_cancel_compression_message">Gemooww sedang meringkas berkas. Jika dibatalkan sekarang, proses harus diulang dari awal.</string>
+    <string name="confirm_cancel_compression_confirm">Ya, Batalkan</string>
+    <string name="confirm_continue_compression">Lanjutkan Proses</string>
+    <string name="confirm_unsaved_adjust_title">Hasil PDF belum disimpan</string>
+    <string name="confirm_unsaved_adjust_message">Hasil kompresi saat ini akan hilang jika kamu kembali mengubah target.</string>
+    <string name="confirm_saved_adjust_title">Ubah target ukuran?</string>
+    <string name="confirm_saved_adjust_message">Kamu akan kembali ke pengaturan target untuk mengompres ulang berkas yang sama.</string>
+    <string name="confirm_adjust_confirm">Tetap Ubah Target</string>
+    <string name="confirm_unsaved_new_title">Hasil PDF belum disimpan</string>
+    <string name="confirm_unsaved_new_message">Hasil kompresi saat ini akan dihapus jika kamu memilih berkas PDF lain.</string>
+    <string name="confirm_saved_new_title">Kompres berkas lain?</string>
+    <string name="confirm_saved_new_message">Kembali ke halaman awal untuk memilih dokumen PDF baru?</string>
+    <string name="confirm_new_file_confirm">Ya, Pilih Berkas Baru</string>
+    <string name="confirm_save_first">Simpan PDF Dulu</string>
+    <string name="cd_gemooww_mascot">Ilustrasi Ksatria Gemooww</string>
 </resources>
