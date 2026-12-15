@@ -90,4 +90,15 @@
     <string name="confirm_new_file_confirm">Ya, Pilih Berkas Baru</string>
     <string name="confirm_save_first">Simpan PDF Dulu</string>
     <string name="cd_gemooww_mascot">Ilustrasi Ksatria Gemooww</string>
+    <string name="watermark_footer">Dibuat Sepenuh Hati oleh Kesatriamu, @eeryyy282</string>
+    <string name="label_selected_target_caption">Target ukuran akhir</string>
+    <string name="badge_estimated_savings">Estimasi hemat ~%1$d%%</string>
+    <string name="label_custom_target_title">Ukuran Khusus</string>
+    <string name="label_custom_target_subtitle">Ketuk untuk atur angka sendiri</string>
+    <string name="label_custom_target_active_hint">Ketuk untuk ubah angka</string>
+    <string name="btn_apply_custom_target">Terapkan Target</string>
+    <string name="btn_change_short">Ganti</string>
+    <string name="cd_backspace">Hapus angka</string>
+    <string name="cd_clear_all">Hapus semua angka</string>
+    <string name="cd_edit_custom_size">Buka papan angka ukuran khusus</string>
 </resources>

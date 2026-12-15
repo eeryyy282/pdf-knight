@@ -30,7 +30,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.airi.pdfknight.R
 import com.airi.pdfknight.ui.theme.CrimsonError
 import com.airi.pdfknight.ui.theme.CrimsonTint
@@ -110,12 +113,31 @@ internal fun ErrorBannerCard(
 }
 
 @Composable
+internal fun KnightWatermarkFooter(
+    textColor: Color = WarmSlate,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = stringResource(R.string.watermark_footer),
+        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+        color = textColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+@Composable
 internal fun KnightPrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isLoading: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val containerColor = if (enabled || isLoading) RoyalRose else WarmSand
     val contentColor = if (enabled || isLoading) OnRoyalRose else WarmSlate
@@ -125,7 +147,7 @@ internal fun KnightPrimaryButton(
         modifier = modifier
             .widthIn(max = 320.dp)
             .fillMaxWidth()
-            .heightIn(min = 54.dp),
+            .heightIn(min = 56.dp),
         shape = PdfKnightButtonShape,
         color = containerColor,
         contentColor = contentColor,
@@ -145,11 +167,14 @@ internal fun KnightPrimaryButton(
                     strokeWidth = 2.dp,
                 )
                 Spacer(modifier = Modifier.width(10.dp))
+            } else if (leadingIcon != null) {
+                leadingIcon()
+                Spacer(modifier = Modifier.width(10.dp))
             }
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                textAlign = TextAlign.Center,
             )
         }
     }

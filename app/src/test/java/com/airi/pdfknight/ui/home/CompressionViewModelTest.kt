@@ -430,6 +430,54 @@ class CompressionViewModelTest {
             assertEquals(CompressionUiState.Idle(), viewModel.uiState.value)
         }
 
+    @Test
+    fun onApplyCustomTarget_validKbAndMbUpdatesStateAndIgnoresInvalidInputs() =
+        runTest(testDispatcher) {
+            val sourceFile = tempFolder.newFile("apply_custom.pdf")
+            val fileStore = FakePdfFileStore(ImportedPdfFile(sourceFile, "Proposal.pdf"))
+            val inspector = FakePdfInspector(
+                info = PdfDocumentInfo(
+                    displayName = "Proposal.pdf",
+                    sizeBytes = 2_400_000L,
+                    pageCount = 6,
+                ),
+            )
+            val viewModel = createViewModel(fileStore, inspector, FakeCompressionEngine())
+
+            viewModel.onPdfPicked(createTestUri())
+            advanceUntilIdle()
+
+            viewModel.onApplyCustomTarget("350", TargetSizeUnit.KB)
+            var state = viewModel.uiState.value as CompressionUiState.FileSelected
+            assertNull(state.selectedPresetKb)
+            assertTrue(state.isCustomTarget)
+            assertEquals("350", state.customInput)
+            assertEquals(TargetSizeUnit.KB, state.customUnit)
+            assertEquals(350_000L, state.resolvedTargetBytes)
+            assertNull(state.customSizeError)
+            assertTrue(state.canStartCompression)
+
+            viewModel.onApplyCustomTarget("1,5", TargetSizeUnit.MB)
+            state = viewModel.uiState.value as CompressionUiState.FileSelected
+            assertNull(state.selectedPresetKb)
+            assertTrue(state.isCustomTarget)
+            assertEquals("1,5", state.customInput)
+            assertEquals(TargetSizeUnit.MB, state.customUnit)
+            assertEquals(1_500_000L, state.resolvedTargetBytes)
+            assertNull(state.customSizeError)
+
+            viewModel.onApplyCustomTarget("abc", TargetSizeUnit.KB)
+            state = viewModel.uiState.value as CompressionUiState.FileSelected
+            assertEquals("1,5", state.customInput)
+            assertEquals(TargetSizeUnit.MB, state.customUnit)
+            assertEquals(1_500_000L, state.resolvedTargetBytes)
+
+            viewModel.onApplyCustomTarget("5", TargetSizeUnit.KB)
+            state = viewModel.uiState.value as CompressionUiState.FileSelected
+            assertEquals("1,5", state.customInput)
+            assertEquals(1_500_000L, state.resolvedTargetBytes)
+        }
+
     private fun createViewModel(
         fileStore: PdfFileStore,
         inspector: PdfInspector,

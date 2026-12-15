@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -43,8 +45,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -66,6 +68,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -73,7 +76,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -117,10 +122,7 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     onPickPdfClick: () -> Unit,
     onPresetSelected: (Int) -> Unit,
-    onCustomModeSelected: () -> Unit,
-    onCustomInputChanged: (String) -> Unit,
-    onCustomUnitChanged: (TargetSizeUnit) -> Unit,
-    onToggleAdvancedOptions: () -> Unit,
+    onApplyCustomTarget: (String, TargetSizeUnit) -> Unit,
     onGrayscaleChanged: (Boolean) -> Unit,
     onStartCompressionClick: () -> Unit,
     onCancelValidatingClick: () -> Unit,
@@ -182,6 +184,17 @@ fun HomeScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { HomeTopBar() },
+        bottomBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(WarmCream)
+                    .navigationBarsPadding(),
+                contentAlignment = Alignment.Center,
+            ) {
+                KnightWatermarkFooter()
+            }
+        },
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
@@ -228,15 +241,13 @@ fun HomeScreen(
                 )
                 is CompressionUiState.Validating -> ValidatingContent(
                     displayName = state.displayName,
+                    reducedMotion = reducedMotion,
                 )
                 is CompressionUiState.FileSelected -> FileSelectedContent(
                     state = state,
                     onChangeFileClick = onPickPdfClick,
                     onPresetSelected = onPresetSelected,
-                    onCustomModeSelected = onCustomModeSelected,
-                    onCustomInputChanged = onCustomInputChanged,
-                    onCustomUnitChanged = onCustomUnitChanged,
-                    onToggleAdvancedOptions = onToggleAdvancedOptions,
+                    onApplyCustomTarget = onApplyCustomTarget,
                     onGrayscaleChanged = onGrayscaleChanged,
                     onStartCompressionClick = onStartCompressionClick,
                     onDismissError = onDismissError,
@@ -314,13 +325,11 @@ private fun IdleHomeContent(
     val skipEntrance = reducedMotion || LocalInspectionMode.current
 
     val pickerProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
-    val crownSettleProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
     val infoProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
 
     LaunchedEffect(isEntranceReady, skipEntrance) {
         if (skipEntrance) {
             pickerProgress.snapTo(1f)
-            crownSettleProgress.snapTo(1f)
             infoProgress.snapTo(1f)
         } else if (isEntranceReady) {
             val mediumSpec = tween<Float>(
@@ -328,7 +337,6 @@ private fun IdleHomeContent(
                 easing = FastOutSlowInEasing,
             )
             launch { pickerProgress.animateTo(targetValue = 1f, animationSpec = mediumSpec) }
-            launch { crownSettleProgress.animateTo(targetValue = 1f, animationSpec = mediumSpec) }
             launch {
                 delay(PdfKnightMotion.STAGGER_DELAY_MS.milliseconds)
                 infoProgress.animateTo(targetValue = 1f, animationSpec = mediumSpec)
@@ -358,7 +366,6 @@ private fun IdleHomeContent(
             DocumentPickerSurface(
                 onClick = onPickPdfClick,
                 entranceProgress = pickerProgress.value,
-                crownSettleProgress = crownSettleProgress.value,
                 reducedMotion = reducedMotion,
             )
 
@@ -378,8 +385,28 @@ private fun IdleHomeContent(
 @Composable
 private fun ValidatingContent(
     displayName: String?,
+    reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val idleMotionActive = !reducedMotion && !LocalInspectionMode.current
+    val floatDp: State<Float> = if (idleMotionActive) {
+        val infiniteTransition = rememberInfiniteTransition(label = "validating_gemooww_float")
+        infiniteTransition.animateFloat(
+            initialValue = -2.5f,
+            targetValue = 2.5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = PdfKnightMotion.IDLE_FLOAT_DURATION_MS,
+                    easing = EaseInOutSine,
+                ),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "validating_float_dp",
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -400,13 +427,36 @@ private fun ValidatingContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(36.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .background(color = BlushTint, shape = CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.gemooww_setup),
+                            contentDescription = stringResource(R.string.cd_gemooww_mascot),
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(88.dp)
+                                .graphicsLayer {
+                                    if (idleMotionActive) {
+                                        translationY = floatDp.value.dp.toPx()
+                                    }
+                                },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(18.dp))
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(6.dp)
+                            .clip(CircleShape),
                         color = RoyalRose,
-                        strokeWidth = 3.dp,
+                        trackColor = BlushContainer,
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
@@ -494,7 +544,6 @@ private fun HomeTopBar(modifier: Modifier = Modifier) {
 private fun DocumentPickerSurface(
     onClick: () -> Unit,
     entranceProgress: Float,
-    crownSettleProgress: Float,
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -590,14 +639,14 @@ private fun DocumentPickerSurface(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
-                modifier = Modifier.size(84.dp),
+                modifier = Modifier.size(108.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 if (idleMotionActive) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val progress = idleRingProgress.value
-                        val minRadiusPx = 34.dp.toPx()
-                        val maxRadiusPx = 42.dp.toPx() - 0.5.dp.toPx()
+                        val minRadiusPx = 44.dp.toPx()
+                        val maxRadiusPx = 54.dp.toPx() - 0.5.dp.toPx()
                         val radiusPx = minRadiusPx + ((maxRadiusPx - minRadiusPx) * progress)
                         val alpha = 0.20f * (1f - progress)
                         if (alpha > 0f) {
@@ -611,20 +660,21 @@ private fun DocumentPickerSurface(
                 }
                 Box(
                     modifier = Modifier
-                        .size(68.dp)
+                        .size(88.dp)
                         .background(color = BlushTint, shape = CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    RoyalShieldCrownEmblem(
+                    Image(
+                        painter = painterResource(R.drawable.gemooww_idle),
+                        contentDescription = stringResource(R.string.cd_gemooww_mascot),
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(82.dp)
                             .graphicsLayer {
                                 if (idleMotionActive) {
                                     translationY = idleFloatDp.value.dp.toPx()
                                 }
                             },
-                        shieldFillColor = SoftIvory,
-                        crownSettleProgress = crownSettleProgress,
                     )
                 }
             }
@@ -935,10 +985,7 @@ private fun HomeScreenPreviewShell(uiState: CompressionUiState) {
             snackbarHostState = remember { SnackbarHostState() },
             onPickPdfClick = {},
             onPresetSelected = {},
-            onCustomModeSelected = {},
-            onCustomInputChanged = {},
-            onCustomUnitChanged = {},
-            onToggleAdvancedOptions = {},
+            onApplyCustomTarget = { _, _ -> },
             onGrayscaleChanged = {},
             onStartCompressionClick = {},
             onCancelValidatingClick = {},

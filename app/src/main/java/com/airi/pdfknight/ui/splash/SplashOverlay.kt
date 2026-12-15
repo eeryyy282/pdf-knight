@@ -48,6 +48,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airi.pdfknight.R
+import com.airi.pdfknight.ui.home.KnightWatermarkFooter
 import com.airi.pdfknight.ui.theme.PdfKnightMotion
 import com.airi.pdfknight.ui.theme.PdfKnightTheme
 import com.airi.pdfknight.ui.theme.SoftIvory
@@ -348,6 +349,16 @@ fun PdfKnightSplashOverlay(
                 },
             )
         }
+
+        KnightWatermarkFooter(
+            textColor = SplashChampagneText.copy(alpha = 0.85f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp)
+                .graphicsLayer {
+                    alpha = dedicationProgress.value
+                },
+        )
     }
 }
 

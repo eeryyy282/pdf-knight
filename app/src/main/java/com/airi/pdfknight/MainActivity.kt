@@ -128,10 +128,7 @@ class MainActivity : ComponentActivity() {
                             openPdfLauncher.launch(arrayOf(PDF_MIME_TYPE))
                         },
                         onPresetSelected = viewModel::onPresetSelected,
-                        onCustomModeSelected = viewModel::onCustomModeSelected,
-                        onCustomInputChanged = viewModel::onCustomInputChanged,
-                        onCustomUnitChanged = viewModel::onCustomUnitChanged,
-                        onToggleAdvancedOptions = viewModel::onToggleAdvancedOptions,
+                        onApplyCustomTarget = viewModel::onApplyCustomTarget,
                         onGrayscaleChanged = viewModel::onGrayscaleChanged,
                         onStartCompressionClick = viewModel::onStartCompression,
                         onCancelValidatingClick = viewModel::onCancelValidating,

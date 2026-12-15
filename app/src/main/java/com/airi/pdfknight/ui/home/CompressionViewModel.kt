@@ -254,6 +254,23 @@ class CompressionViewModel(
         _uiState.value = updated
     }
 
+    fun onApplyCustomTarget(rawInput: String, unit: TargetSizeUnit) {
+        val current = _uiState.value as? CompressionUiState.FileSelected ?: return
+        val validation = validateCustomTarget(rawInput, unit)
+        if (validation.error != null || validation.targetBytes == null) return
+        val updated = current.copy(
+            selectedPresetKb = null,
+            isCustomTarget = true,
+            customInput = rawInput,
+            customUnit = unit,
+            resolvedTargetBytes = validation.targetBytes,
+            customSizeError = null,
+            error = null,
+        )
+        lastFileSelectedState = updated
+        _uiState.value = updated
+    }
+
     fun onToggleAdvancedOptions() {
         val current = _uiState.value as? CompressionUiState.FileSelected ?: return
         val updated = current.copy(advancedExpanded = !current.advancedExpanded)
@@ -469,40 +486,9 @@ class CompressionViewModel(
     private fun validateCustomTarget(
         rawInput: String,
         unit: TargetSizeUnit,
-    ): CustomTargetValidation {
-        val trimmed = rawInput.trim()
-        if (trimmed.isEmpty()) {
-            return CustomTargetValidation(targetBytes = null, error = CustomSizeError.EMPTY)
-        }
+    ): CustomTargetValidation = validateCustomSizeInput(rawInput, unit)
 
-        val normalized = trimmed.replace(',', '.')
-        val amount = normalized.toDoubleOrNull()
-        if (amount == null || !amount.isFinite() || amount <= 0.0) {
-            return CustomTargetValidation(targetBytes = null, error = CustomSizeError.INVALID_NUMBER)
-        }
-
-        val multiplier = when (unit) {
-            TargetSizeUnit.KB -> 1_000.0
-            TargetSizeUnit.MB -> 1_000_000.0
-        }
-        val estimatedBytes = amount * multiplier
-        if (!estimatedBytes.isFinite() || estimatedBytes > MAX_CUSTOM_TARGET_BYTES.toDouble()) {
-            return CustomTargetValidation(targetBytes = null, error = CustomSizeError.TOO_LARGE)
-        }
-
-        return try {
-            val targetBytes = TargetSizePolicy.toConservativeTargetBytes(amount, unit)
-            if (targetBytes > MAX_CUSTOM_TARGET_BYTES) {
-                CustomTargetValidation(targetBytes = null, error = CustomSizeError.TOO_LARGE)
-            } else {
-                CustomTargetValidation(targetBytes = targetBytes, error = null)
-            }
-        } catch (_: InvalidTargetSizeException) {
-            CustomTargetValidation(targetBytes = null, error = CustomSizeError.TOO_SMALL)
-        }
-    }
-
-    private data class CustomTargetValidation(
+    internal data class CustomTargetValidation(
         val targetBytes: Long?,
         val error: CustomSizeError?,
     )
@@ -513,6 +499,45 @@ class CompressionViewModel(
         private const val FALLBACK_SMALL_PRESET_KB = 200
         private const val DEFAULT_PRESET_BYTES = 500_000L
         private const val MAX_CUSTOM_TARGET_BYTES = 1_000_000_000L
+
+        internal fun validateCustomSizeInput(
+            rawInput: String,
+            unit: TargetSizeUnit,
+        ): CustomTargetValidation {
+            val trimmed = rawInput.trim()
+            if (trimmed.isEmpty()) {
+                return CustomTargetValidation(targetBytes = null, error = CustomSizeError.EMPTY)
+            }
+
+            val normalized = trimmed.replace(',', '.')
+            val amount = normalized.toDoubleOrNull()
+            if (amount == null || !amount.isFinite() || amount <= 0.0) {
+                return CustomTargetValidation(
+                    targetBytes = null,
+                    error = CustomSizeError.INVALID_NUMBER,
+                )
+            }
+
+            val multiplier = when (unit) {
+                TargetSizeUnit.KB -> 1_000.0
+                TargetSizeUnit.MB -> 1_000_000.0
+            }
+            val estimatedBytes = amount * multiplier
+            if (!estimatedBytes.isFinite() || estimatedBytes > MAX_CUSTOM_TARGET_BYTES.toDouble()) {
+                return CustomTargetValidation(targetBytes = null, error = CustomSizeError.TOO_LARGE)
+            }
+
+            return try {
+                val targetBytes = TargetSizePolicy.toConservativeTargetBytes(amount, unit)
+                if (targetBytes > MAX_CUSTOM_TARGET_BYTES) {
+                    CustomTargetValidation(targetBytes = null, error = CustomSizeError.TOO_LARGE)
+                } else {
+                    CustomTargetValidation(targetBytes = targetBytes, error = null)
+                }
+            } catch (_: InvalidTargetSizeException) {
+                CustomTargetValidation(targetBytes = null, error = CustomSizeError.TOO_SMALL)
+            }
+        }
 
         fun factory(
             fileStore: PdfFileStore,
