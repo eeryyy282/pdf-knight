@@ -12,6 +12,10 @@ val OnRoyalRose = Color(0xFFFFFFFF)
 val BlushContainer = Color(0xFFF8E5EA)
 val OnBlushContainer = Color(0xFF521527)
 
+val SplashRoyalRose = Color(0xFF972844)
+val SplashGoldCrown = Color(0xFFD4AC58)
+val SplashChampagneText = Color(0xFFFDF4DC)
+
 val RoyalGold = Color(0xFF8C661A)
 val ChampagneTint = Color(0xFFF5EEDB)
 val OnChampagneTint = Color(0xFF4E370B)

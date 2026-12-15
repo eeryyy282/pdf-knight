@@ -24,6 +24,8 @@ import com.airi.pdfknight.ui.theme.RoyalRose
 fun RoyalShieldCrownEmblem(
     modifier: Modifier = Modifier,
     shieldFillColor: Color = Color.Transparent,
+    shieldStrokeColor: Color = RoyalRose,
+    crownColor: Color = RoyalGold,
     crownSettleProgress: Float = 1f,
     crownSettleTravel: Dp = 4.dp,
 ) {
@@ -48,23 +50,23 @@ fun RoyalShieldCrownEmblem(
 
         withTransform({ translate(top = crownOffsetY) }) {
             drawCircle(
-                color = RoyalGold,
+                color = crownColor,
                 radius = 1.1f * sx,
                 center = Offset(16.4f * sx, 8.2f * sy),
             )
             drawCircle(
-                color = RoyalGold,
+                color = crownColor,
                 radius = 1.25f * sx,
                 center = Offset(24.0f * sx, 5.5f * sy),
             )
             drawCircle(
-                color = RoyalGold,
+                color = crownColor,
                 radius = 1.1f * sx,
                 center = Offset(31.6f * sx, 8.2f * sy),
             )
-            drawPath(path = crownBodyPath, color = RoyalGold)
+            drawPath(path = crownBodyPath, color = crownColor)
             drawRoundRect(
-                color = RoyalGold,
+                color = crownColor,
                 topLeft = Offset(18.0f * sx, 14.2f * sy),
                 size = Size(12.0f * sx, 1.3f * sy),
                 cornerRadius = CornerRadius(0.65f * sx, 0.65f * sy),
@@ -100,7 +102,7 @@ fun RoyalShieldCrownEmblem(
         if (shieldFillColor != Color.Transparent) {
             drawPath(path = shieldOuterPath, color = shieldFillColor)
         }
-        drawPath(path = shieldOuterPath, color = RoyalRose, style = stroke)
-        drawPath(path = foldCreasePath, color = RoyalRose, style = stroke)
+        drawPath(path = shieldOuterPath, color = shieldStrokeColor, style = stroke)
+        drawPath(path = foldCreasePath, color = shieldStrokeColor, style = stroke)
     }
 }

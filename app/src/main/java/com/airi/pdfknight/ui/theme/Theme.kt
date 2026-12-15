@@ -62,6 +62,7 @@ private val PdfKnightLightColorScheme = lightColorScheme(
 @Composable
 fun PdfKnightTheme(
     dynamicColor: Boolean = false,
+    lightSystemBars: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (dynamicColor && (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)) {
@@ -75,8 +76,8 @@ fun PdfKnightTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             val insetsController = WindowCompat.getInsetsController(window, view)
-            insetsController.isAppearanceLightStatusBars = true
-            insetsController.isAppearanceLightNavigationBars = true
+            insetsController.isAppearanceLightStatusBars = lightSystemBars
+            insetsController.isAppearanceLightNavigationBars = lightSystemBars
         }
     }
 

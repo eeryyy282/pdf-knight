@@ -35,14 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airi.pdfknight.R
 import com.airi.pdfknight.ui.components.RoyalShieldCrownEmblem
-import com.airi.pdfknight.ui.theme.BlushTint
-import com.airi.pdfknight.ui.theme.DeepCharcoal
 import com.airi.pdfknight.ui.theme.PdfKnightMotion
 import com.airi.pdfknight.ui.theme.PdfKnightTheme
-import com.airi.pdfknight.ui.theme.RoyalGold
-import com.airi.pdfknight.ui.theme.RoyalRose
 import com.airi.pdfknight.ui.theme.SoftIvory
-import com.airi.pdfknight.ui.theme.WarmCream
+import com.airi.pdfknight.ui.theme.SplashChampagneText
+import com.airi.pdfknight.ui.theme.SplashGoldCrown
+import com.airi.pdfknight.ui.theme.SplashRoyalRose
 import com.airi.pdfknight.ui.theme.rememberReducedMotionEnabled
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -50,8 +48,8 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Full-screen Compose splash overlay rendering the warm light canvas, royal emblem reveal,
- * brand wordmark, and "Only For Princess" dedication regardless of system dark mode.
+ * Full-screen Compose splash overlay rendering on the unified Royal Rose canvas (#972844)
+ * with the royal emblem reveal, brand wordmark, and "Only For Princess" dedication.
  */
 @Composable
 fun PdfKnightSplashOverlay(
@@ -151,7 +149,7 @@ fun PdfKnightSplashOverlay(
             .graphicsLayer {
                 alpha = 1f - exitProgress.value
             }
-            .background(WarmCream)
+            .background(SplashRoyalRose)
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -183,7 +181,10 @@ fun PdfKnightSplashOverlay(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .background(color = BlushTint, shape = CircleShape),
+                    .background(
+                        color = SoftIvory.copy(alpha = 0.12f),
+                        shape = CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 RoyalShieldCrownEmblem(
@@ -197,6 +198,8 @@ fun PdfKnightSplashOverlay(
                             scaleY = scale
                         },
                     shieldFillColor = SoftIvory,
+                    shieldStrokeColor = SplashRoyalRose,
+                    crownColor = SplashGoldCrown,
                     crownSettleProgress = crownProgress.value,
                     crownSettleTravel = 8.dp,
                 )
@@ -210,7 +213,7 @@ fun PdfKnightSplashOverlay(
                     fontSize = 32.sp,
                     lineHeight = 40.sp,
                 ),
-                color = DeepCharcoal,
+                color = SoftIvory,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
                     val progress = titleProgress.value
@@ -231,7 +234,7 @@ fun PdfKnightSplashOverlay(
                         scaleX = progress
                     }
                     .background(
-                        color = RoyalGold.copy(alpha = 0.55f),
+                        color = SplashGoldCrown.copy(alpha = 0.85f),
                         shape = CircleShape,
                     ),
             )
@@ -245,7 +248,7 @@ fun PdfKnightSplashOverlay(
                     lineHeight = 20.sp,
                     letterSpacing = 1.2.sp,
                 ),
-                color = RoyalRose,
+                color = SplashChampagneText,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
                     val progress = dedicationProgress.value

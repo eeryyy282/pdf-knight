@@ -3,13 +3,13 @@
     <style name="Theme.PDFKnight" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:isLightTheme">true</item>
         <item name="android:forceDarkAllowed">false</item>
-        <item name="android:colorBackground">@color/warm_cream</item>
-        <item name="android:windowBackground">@color/warm_cream</item>
-        <item name="android:statusBarColor">@color/warm_cream</item>
-        <item name="android:navigationBarColor">@color/warm_cream</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:windowSplashScreenBackground">@color/warm_cream</item>
+        <item name="android:colorBackground">@color/ic_launcher_background</item>
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="android:statusBarColor">@color/ic_launcher_background</item>
+        <item name="android:navigationBarColor">@color/ic_launcher_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_transparent</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>

@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,8 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -104,14 +100,12 @@ fun HomeScreen(
     val pickerProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
     val crownSettleProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
     val infoProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
-    val dockProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
 
     LaunchedEffect(isEntranceReady, skipEntrance) {
         if (skipEntrance) {
             pickerProgress.snapTo(1f)
             crownSettleProgress.snapTo(1f)
             infoProgress.snapTo(1f)
-            dockProgress.snapTo(1f)
         } else if (isEntranceReady) {
             val mediumSpec = tween<Float>(
                 durationMillis = PdfKnightMotion.MEDIUM_DURATION_MS,
@@ -123,15 +117,6 @@ fun HomeScreen(
                 delay(PdfKnightMotion.STAGGER_DELAY_MS.milliseconds)
                 infoProgress.animateTo(targetValue = 1f, animationSpec = mediumSpec)
             }
-            launch {
-                dockProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = PdfKnightMotion.DOCK_ENTRANCE_DURATION_MS,
-                        easing = FastOutSlowInEasing,
-                    ),
-                )
-            }
         }
     }
 
@@ -139,13 +124,6 @@ fun HomeScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { HomeTopBar() },
-        bottomBar = {
-            FloatingPickCtaBar(
-                onPickPdfClick = onPickPdfClick,
-                entranceProgress = dockProgress.value,
-                reducedMotion = reducedMotion,
-            )
-        },
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -418,6 +396,37 @@ private fun DocumentPickerSurface(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Surface(
+                modifier = Modifier
+                    .widthIn(max = 320.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = 54.dp),
+                shape = PdfKnightButtonShape,
+                color = RoyalRose,
+                contentColor = OnRoyalRose,
+                shadowElevation = shadowElevation,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    DocumentPlusGlyph(
+                        tint = OnRoyalRose,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.btn_pick_pdf),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
         }
     }
 }
@@ -488,70 +497,6 @@ private fun TonalFeatureCard(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = WarmSlate,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FloatingPickCtaBar(
-    onPickPdfClick: () -> Unit,
-    entranceProgress: Float,
-    reducedMotion: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (!reducedMotion && isPressed) PdfKnightMotion.PRESS_SCALE_BUTTON else 1f,
-        animationSpec = tween(
-            durationMillis = PdfKnightMotion.SHORT_DURATION_MS,
-            easing = FastOutSlowInEasing,
-        ),
-        label = "cta_button_press_scale",
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .graphicsLayer {
-                alpha = entranceProgress
-                translationY = (1f - entranceProgress) * 8.dp.toPx()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Button(
-            onClick = onPickPdfClick,
-            interactionSource = interactionSource,
-            modifier = Modifier
-                .widthIn(max = 320.dp)
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .graphicsLayer {
-                    scaleX = pressScale
-                    scaleY = pressScale
-                },
-            shape = PdfKnightButtonShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = RoyalRose,
-                contentColor = OnRoyalRose,
-            ),
-            elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 4.dp,
-                pressedElevation = 1.dp,
-            ),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-        ) {
-            DocumentPlusGlyph(
-                tint = OnRoyalRose,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                text = stringResource(R.string.btn_pick_pdf),
-                style = MaterialTheme.typography.labelLarge,
             )
         }
     }

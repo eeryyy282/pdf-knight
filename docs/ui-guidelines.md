@@ -8,7 +8,7 @@
 - **Enforce**:
     - Strict **4dp spatial grid** (`4dp`, `8dp`, `12dp`, `16dp`, `24dp`, `32dp`).
     - **One bright accent moment**: Royal Rose (`Primary`) leads the main CTA and active states.
-    - **One primary CTA per screen/state**, anchored in a thumb-zone bottom action dock on primary screens (`maxWidth = 320.dp` for Material button width ergonomics).
+    - **One primary CTA per screen/state**, either integrated inside the single-target hero card (`HomeScreen`) or anchored cleanly on action screens (`maxWidth = 320.dp` for Material button width ergonomics).
     - Functional, scannable native Material 3 tonal surfaces (`TopAppBar`, borderless elevated picker, `WarmSand` tonal cards) containing real information.
     - **WCAG AAA High-Contrast Legibility**: `>= 7.3:1` for text and primary button pairs, and `>= 4.4:1` for gold glyphs on tonal surfaces.
     - Respect system motion settings (`ValueAnimator.areAnimatorsEnabled()` / reduced motion).
@@ -18,14 +18,17 @@ Centralize all colors in `ui/theme/Color.kt` so future visual adjustments only r
 
 | Token Name | Hex | Role |
 | :--- | :--- | :--- |
-| `WarmCream` | `#FAF7F2` | Main app background, top bar surface, and Compose splash canvas |
+| `WarmCream` | `#FAF7F2` | Main app background and top bar surface |
 | `SoftIvory` | `#FFFFFF` | Elevated borderless hero picker surface |
 | `WarmSand` | `#F2EBE1` | Borderless tonal secondary feature cards (`~13.7:1` charcoal, `~7.3:1` slate, `~4.4:1` gold glyphs) |
-| `BlushTint` | `#F6EAEE` | Subtle tinted surface, preset tag fill, and emblem halo backdrop |
+| `BlushTint` | `#F6EAEE` | Subtle tinted surface, preset tag fill, and medallion halo backdrop |
 | `RoyalRose` | `#942644` | Primary CTA fill, active borders, progress bar (~8.0:1 with white text) |
 | `OnRoyalRose` | `#FFFFFF` | Text/icons on primary CTA |
 | `BlushContainer` | `#F8E5EA` | Secondary/tonal button container, active chip fill |
 | `OnBlushContainer` | `#521527` | Text/icons inside `BlushContainer` (~11.6:1 contrast) |
+| `SplashRoyalRose` | `#972844` | Unified OS starting window & Compose splash canvas matching `@color/ic_launcher_background` |
+| `SplashGoldCrown` | `#D4AC58` | Antique gold splash crown and accent hairline on `#972844` |
+| `SplashChampagneText` | `#FDF4DC` | Soft champagne gold `"Only For Princess"` dedication on `#972844` (~7.0:1 AAA contrast) |
 | `RoyalGold` | `#8C661A` | Minimalist emblem crown, hairline accents, feature glyphs (~4.9:1 on `WarmCream`, ~5.2:1 on `SoftIvory`, ~4.4:1 on `WarmSand`) |
 | `ChampagneTint` | `#F5EEDB` | Soft gold badge background |
 | `OnChampagneTint` | `#4E370B` | Text inside gold badges (~9.7:1 contrast) |
@@ -46,9 +49,8 @@ Centralize all colors in `ui/theme/Color.kt` so future visual adjustments only r
 
 ## 5. Shapes, Layout & Elevation
 - **Top Bar**: Borderless `76dp` Material 3 `TopAppBar` on `WarmCream` (no bottom divider) with a `42dp` `BlushContainer` squircle (`14dp` radius, `30dp` `RoyalShieldCrownEmblem`) aligned alongside the stacked brand wordmark (`21sp`/`25sp` Serif) and subtitle.
-- **Interactive Picker Surface**: `24dp` corner radius (`PdfKnightPickerShape`), borderless `SoftIvory` surface (`3dp` resting -> `1dp` pressed shadow elevation, `BlushTint` press highlight), `24dp` internal padding, `84dp` medallion slot (`68dp` `BlushTint` circle + `48dp` emblem), and quiet `10dp` `BlushTint` preset badges (`200 KB`, `500 KB`, `1 MB`, `2 MB`).
+- **Interactive Picker Surface (Single-CTA Hero Card)**: `24dp` corner radius (`PdfKnightPickerShape`), borderless `SoftIvory` surface (`3dp` resting -> `1dp` pressed shadow elevation, `BlushTint` press highlight), `24dp` internal padding, `84dp` medallion slot (`68dp` `BlushTint` circle + `48dp` emblem), quiet `10dp` `BlushTint` preset badges (`200 KB`, `500 KB`, `1 MB`, `2 MB`), and a single consolidated non-clickable `RoyalRose` primary CTA pill (`PdfKnightButtonShape` `16dp`, `54dp` min height, `widthIn(max = 320.dp)`, `3dp -> 1dp` shadow elevation, `20dp` `DocumentPlusGlyph` + label) so tapping anywhere on the hero card triggers the picker with zero duplicated button or nested clickable conflicts.
 - **Tonal Feature Cards**: `18dp` corner radius (`PdfKnightCardShape`), borderless `WarmSand` side-by-side cards (`12dp` gap, `IntrinsicSize.Max` equal height, `16dp` internal padding, `22dp` `RoyalGold` glyphs without icon boxes).
-- **Floating Bottom CTA**: Borderless transparent container over `WarmCream` with `navigationBarsPadding()`, anchoring the primary `Button` (`PdfKnightButtonShape` `16dp`, minimum `56dp` height, `widthIn(max = 320.dp)`, `4dp` resting -> `1dp` pressed shadow elevation, `20dp` folded-document-plus glyph + label).
 - **Preset Chips**: `10dp` corner radius (`PdfKnightChipShape`), quiet `BlushTint` / `OnBlushContainer` tonal tags on Home and clear active state (`BlushContainer`) for selector chips.
 - **Spacing**: `16dp` horizontal screen padding, `16dp` vertical gap between sections, `12dp`–`16dp` card spacing and internal padding.
 
@@ -96,15 +98,15 @@ Keep copy warm, concise, and functional ("say what it does") with a gentle knigh
 | `error_generic` | `Terjadi kendala saat memproses berkas. Silakan coba lagi.` |
 
 ## 7. Splash Screen & Motion System
-- **Instant OS Splash Handoff (`values/themes.xml`, `values-night/themes.xml`, `values-v31/themes.xml`, `values-night-v31/themes.xml`, `PdfKnightApplication`, `MainActivity`)**:
-    - `Theme.PDFKnight` inherits directly from pure-light `android:Theme.Material.Light.NoActionBar` across day and night configurations (no `DayNight` parent), locking `android:isLightTheme = true`, `android:forceDarkAllowed = false`, `android:colorBackground = @color/warm_cream`, `android:windowBackground = @color/warm_cream`, and light `WarmCream` status and navigation bars.
-    - On API 31+ (`values-v31/themes.xml` and `values-night-v31/themes.xml`), `Theme.PDFKnight` configures `android:windowSplashScreenBackground = @color/warm_cream`, `android:windowSplashScreenAnimatedIcon = @drawable/ic_splash_transparent`, and `android:windowSplashScreenAnimationDuration = 0` so the OS starting window renders only a seamless `WarmCream` frame with zero duplicate icon and hands off directly to Compose `PdfKnightSplashOverlay`.
-    - `PdfKnightApplication` enforces `UiModeManager.MODE_NIGHT_NO` on Android 12+ (`API 31+`) during startup, and `MainActivity` sets both `statusBarStyle` and `navigationBarStyle` to light `WarmCream` with `enableEdgeToEdge`.
+- **Instant OS Splash Handoff (`values/themes.xml`, `values-night/themes.xml`, `values-v31/themes.xml`, `values-night-v31/themes.xml`, `PdfKnightApplication`, `MainActivity`, `Theme.kt`)**:
+    - `Theme.PDFKnight` inherits directly from pure-light `android:Theme.Material.Light.NoActionBar` across day and night configurations (no `DayNight` parent), locking `android:isLightTheme = true`, `android:forceDarkAllowed = false`, `android:colorBackground = @color/ic_launcher_background`, `android:windowBackground = @color/ic_launcher_background`, `@color/ic_launcher_background` status/navigation bars, and white system bar icons (`windowLightStatusBar = false`, `windowLightNavigationBar = false`).
+    - On API 31+ (`values-v31/themes.xml` and `values-night-v31/themes.xml`), `Theme.PDFKnight` configures `android:windowSplashScreenBackground = @color/ic_launcher_background`, `android:windowSplashScreenAnimatedIcon = @drawable/ic_splash_transparent`, and `android:windowSplashScreenAnimationDuration = 0` so the OS starting window renders only a seamless `#972844` frame with zero duplicate icon and hands off directly to Compose `PdfKnightSplashOverlay`.
+    - `PdfKnightApplication` enforces `UiModeManager.MODE_NIGHT_NO` on Android 12+ (`API 31+`) during startup. `MainActivity` configures transparent edge-to-edge bars (`enableEdgeToEdge`) and passes `lightSystemBars = !showComposeSplash` into `PdfKnightTheme`, switching system bar icons from crisp white on `#972844` during the splash to dark icons on `WarmCream` when `HomeScreen` appears.
 - **Full Compose Animated Splash Screen (`ui/splash/SplashOverlay.kt`)**:
-    - Sharing `RoyalShieldCrownEmblem` (`ui/components/RoyalEmblem.kt`), `PdfKnightSplashOverlay` renders on a guaranteed `#FAF7F2` `WarmCream` surface regardless of system dark mode, and is skipped automatically on configuration change (`rememberSaveable`) or when reduced motion is active.
-    - Choreographed `FastOutSlowInEasing` reveal (zero bounce): `96dp` `BlushTint` circular halo and `68dp` `RoyalShieldCrownEmblem` fade/scale (`0ms..420ms`) with `8dp` crown settle (`120ms..520ms`); `"PDF Knight"` Serif wordmark (`32sp`, `DeepCharcoal`, `340ms..700ms`); `32dp` `RoyalGold` hairline bar (`520ms..780ms`); `"Only For Princess"` dedication (`14sp`, `1.2sp` tracking, `RoyalRose`, `580ms..880ms`); holds until `SPLASH_TOTAL_HOLD_MS = 1350L`, then fades out (`alpha 1f -> 0f`, `1f -> 1.03f` content scale, `SPLASH_EXIT_FADE_MS = 320`) before triggering `HomeScreen` entrance.
+    - Sharing `RoyalShieldCrownEmblem` (`ui/components/RoyalEmblem.kt`), `PdfKnightSplashOverlay` renders on a guaranteed `#972844` `SplashRoyalRose` surface regardless of system dark mode, and is skipped automatically on configuration change (`rememberSaveable`) or when reduced motion is active.
+    - Choreographed `FastOutSlowInEasing` reveal (zero bounce): `96dp` translucent `SoftIvory` (`12%` alpha) circular halo and `68dp` `RoyalShieldCrownEmblem` (`shieldFillColor = SoftIvory`, `shieldStrokeColor = SplashRoyalRose`, `crownColor = SplashGoldCrown`) fade/scale (`0ms..420ms`) with `8dp` crown settle (`120ms..520ms`); `"PDF Knight"` Serif wordmark (`32sp`, `SoftIvory`, `340ms..700ms`); `32dp` `SplashGoldCrown` (`85%` alpha) hairline bar (`520ms..780ms`); `"Only For Princess"` dedication (`14sp`, `1.2sp` tracking, `SplashChampagneText`, `580ms..880ms`); holds until `SPLASH_TOTAL_HOLD_MS = 1350L`, then fades out (`alpha 1f -> 0f`, `1f -> 1.03f` content scale, `SPLASH_EXIT_FADE_MS = 320`) into `WarmCream` `HomeScreen`.
 - **Centralized Compose Motion (`ui/theme/Motion.kt`)**:
-    - `PdfKnightMotion` standardizes durations (`160ms` press feedback, `280ms` dock entrance, `320ms` card/crown entrance, `70ms` stagger, `2600ms` calm idle medallion float and concentric ring pulse, `1350ms` splash hold, `320ms` splash exit fade) and subtle tactile scales (`0.985f` cards, `0.98f` primary CTA) using `FastOutSlowInEasing` and `EaseInOutSine`.
+    - `PdfKnightMotion` standardizes durations (`160ms` press feedback, `320ms` card/crown entrance, `70ms` stagger, `2600ms` calm idle medallion float and concentric ring pulse, `1350ms` splash hold, `320ms` splash exit fade) and subtle tactile scale (`0.985f` hero card) using `FastOutSlowInEasing` and `EaseInOutSine`.
     - In `DocumentPickerSurface`, when `!reducedMotion && !LocalInspectionMode.current`, a calm `2600ms` idle loop gently floats the `48dp` medallion (`-2.5dp` to `2.5dp`) and pulses a `1dp` `RoyalRose` concentric ring (`68dp -> 84dp`, `0.20f -> 0f` alpha) inside a fixed `84dp` container (zero layout shift).
     - `rememberReducedMotionEnabled()` inspects `ValueAnimator.areAnimatorsEnabled()` (returning `false` in `LocalInspectionMode` so Android Studio `@Preview` renders the settled state) to disable entrance translations, idle loops, and press scaling when reduced motion is active.
     - Strictly avoid bouncing/rubbery springs, flashy idle loops, or unguarded cold-start blocking delays.

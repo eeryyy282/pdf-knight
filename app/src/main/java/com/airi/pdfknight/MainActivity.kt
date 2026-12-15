@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.airi.pdfknight.ui.home.HomeScreen
 import com.airi.pdfknight.ui.splash.PdfKnightSplashOverlay
@@ -28,12 +29,12 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
-                scrim = WarmCream.toArgb(),
-                darkScrim = WarmCream.toArgb(),
+                scrim = Color.Transparent.toArgb(),
+                darkScrim = Color.Transparent.toArgb(),
             ),
             navigationBarStyle = SystemBarStyle.light(
-                scrim = WarmCream.toArgb(),
-                darkScrim = WarmCream.toArgb(),
+                scrim = Color.Transparent.toArgb(),
+                darkScrim = Color.Transparent.toArgb(),
             ),
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -41,13 +42,13 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            PdfKnightTheme {
-                var showComposeSplash by rememberSaveable {
-                    mutableStateOf(
-                        (savedInstanceState == null) && ValueAnimator.areAnimatorsEnabled(),
-                    )
-                }
+            var showComposeSplash by rememberSaveable {
+                mutableStateOf(
+                    (savedInstanceState == null) && ValueAnimator.areAnimatorsEnabled(),
+                )
+            }
 
+            PdfKnightTheme(lightSystemBars = !showComposeSplash) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
