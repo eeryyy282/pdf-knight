@@ -16,7 +16,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.airi.pdfknight.ui.home.HomeScreen
 import com.airi.pdfknight.ui.splash.PdfKnightSplashOverlay
 import com.airi.pdfknight.ui.theme.PdfKnightTheme
@@ -25,13 +24,7 @@ import com.airi.pdfknight.ui.theme.WarmCream
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-
-        splashScreen.setKeepOnScreenCondition { false }
-        splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
-            splashScreenViewProvider.remove()
-        }
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
