@@ -5,12 +5,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,9 +18,12 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,11 +35,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -51,15 +54,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -69,19 +69,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airi.pdfknight.R
+import com.airi.pdfknight.ui.components.RoyalShieldCrownEmblem
+import com.airi.pdfknight.ui.theme.BlushContainer
 import com.airi.pdfknight.ui.theme.BlushTint
 import com.airi.pdfknight.ui.theme.DeepCharcoal
+import com.airi.pdfknight.ui.theme.OnBlushContainer
 import com.airi.pdfknight.ui.theme.OnRoyalRose
 import com.airi.pdfknight.ui.theme.PdfKnightButtonShape
 import com.airi.pdfknight.ui.theme.PdfKnightCardShape
+import com.airi.pdfknight.ui.theme.PdfKnightChipShape
 import com.airi.pdfknight.ui.theme.PdfKnightMotion
 import com.airi.pdfknight.ui.theme.PdfKnightPickerShape
 import com.airi.pdfknight.ui.theme.PdfKnightTheme
 import com.airi.pdfknight.ui.theme.RoyalGold
 import com.airi.pdfknight.ui.theme.RoyalRose
 import com.airi.pdfknight.ui.theme.SoftIvory
-import com.airi.pdfknight.ui.theme.WarmBorder
 import com.airi.pdfknight.ui.theme.WarmCream
+import com.airi.pdfknight.ui.theme.WarmSand
 import com.airi.pdfknight.ui.theme.WarmSlate
 import com.airi.pdfknight.ui.theme.rememberReducedMotionEnabled
 import kotlinx.coroutines.delay
@@ -136,7 +140,7 @@ fun HomeScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { HomeTopBar() },
         bottomBar = {
-            BottomPickActionDock(
+            FloatingPickCtaBar(
                 onPickPdfClick = onPickPdfClick,
                 entranceProgress = dockProgress.value,
                 reducedMotion = reducedMotion,
@@ -154,7 +158,7 @@ fun HomeScreen(
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 DocumentPickerSurface(
                     onClick = onPickPdfClick,
@@ -165,7 +169,7 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                HomeFeatureInfoSurface(
+                HomeFeatureCardRow(
                     modifier = Modifier.graphicsLayer {
                         val progress = infoProgress.value
                         alpha = progress
@@ -180,62 +184,59 @@ fun HomeScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeTopBar(modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        TopAppBar(
-            expandedHeight = 76.dp,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = WarmCream,
-                titleContentColor = DeepCharcoal,
-            ),
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(end = 12.dp),
+    TopAppBar(
+        modifier = modifier.fillMaxWidth(),
+        expandedHeight = 76.dp,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = WarmCream,
+            titleContentColor = DeepCharcoal,
+        ),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 12.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.size(42.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = BlushContainer,
                 ) {
-                    Surface(
-                        modifier = Modifier.size(40.dp),
-                        shape = PdfKnightButtonShape,
-                        color = BlushTint,
-                        border = BorderStroke(width = 1.dp, color = WarmBorder),
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            RoyalShieldCrownEmblem(
-                                modifier = Modifier.size(30.dp),
-                                shieldFillColor = SoftIvory,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = 20.sp,
-                                lineHeight = 24.sp,
-                            ),
-                            color = DeepCharcoal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.home_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WarmSlate,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        RoyalShieldCrownEmblem(
+                            modifier = Modifier.size(30.dp),
+                            shieldFillColor = SoftIvory,
                         )
                     }
                 }
-            },
-        )
-        HorizontalDivider(thickness = 1.dp, color = WarmBorder)
-    }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 21.sp,
+                            lineHeight = 25.sp,
+                        ),
+                        color = DeepCharcoal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.home_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = WarmSlate,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -290,14 +291,31 @@ private fun DocumentPickerSurface(
         ),
         label = "picker_press_scale",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (isPressed) RoyalRose else WarmBorder,
+    val shadowElevation by animateDpAsState(
+        targetValue = if (!reducedMotion && isPressed) 1.dp else 3.dp,
+        animationSpec = tween(
+            durationMillis = PdfKnightMotion.SHORT_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "picker_shadow_elevation",
+    )
+    val surfaceColor by animateColorAsState(
+        targetValue = if (isPressed) BlushTint else SoftIvory,
         animationSpec = tween(
             durationMillis = if (reducedMotion) 0 else PdfKnightMotion.SHORT_DURATION_MS,
             easing = FastOutSlowInEasing,
         ),
-        label = "picker_border_color",
+        label = "picker_surface_color",
     )
+
+    val presetResIds = remember {
+        listOf(
+            R.string.home_preset_200kb,
+            R.string.home_preset_500kb,
+            R.string.home_preset_1mb,
+            R.string.home_preset_2mb,
+        )
+    }
 
     Surface(
         onClick = onClick,
@@ -311,26 +329,26 @@ private fun DocumentPickerSurface(
                 scaleY = pressScale
             },
         shape = PdfKnightPickerShape,
-        color = SoftIvory,
-        border = BorderStroke(width = 1.dp, color = borderColor),
+        color = surfaceColor,
+        shadowElevation = shadowElevation,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(horizontal = 24.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
-                modifier = Modifier.size(80.dp),
+                modifier = Modifier.size(84.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 if (idleMotionActive) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val progress = idleRingProgress.value
-                        val minRadiusPx = 32.dp.toPx()
-                        val maxRadiusPx = 40.dp.toPx() - 0.5.dp.toPx()
+                        val minRadiusPx = 34.dp.toPx()
+                        val maxRadiusPx = 42.dp.toPx() - 0.5.dp.toPx()
                         val radiusPx = minRadiusPx + ((maxRadiusPx - minRadiusPx) * progress)
-                        val alpha = 0.26f * (1f - progress)
+                        val alpha = 0.20f * (1f - progress)
                         if (alpha > 0f) {
                             drawCircle(
                                 color = RoyalRose.copy(alpha = alpha),
@@ -342,7 +360,7 @@ private fun DocumentPickerSurface(
                 }
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(68.dp)
                         .background(color = BlushTint, shape = CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -378,90 +396,88 @@ private fun DocumentPickerSurface(
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.home_tap_to_select),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = RoyalRose,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                DownwardCueGlyph(
-                    tint = RoyalRose,
-                    modifier = Modifier
-                        .size(16.dp)
-                        .graphicsLayer {
-                            if (idleMotionActive) {
-                                val chevronGlideDp = (idleFloatDp.value + 2.5f) * 0.5f
-                                translationY = chevronGlideDp.dp.toPx()
-                            }
-                        },
-                )
+                presetResIds.forEach { presetResId ->
+                    Surface(
+                        shape = PdfKnightChipShape,
+                        color = BlushTint,
+                    ) {
+                        Text(
+                            text = stringResource(presetResId),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = OnBlushContainer,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HomeFeatureInfoSurface(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = PdfKnightCardShape,
-        color = SoftIvory,
-        border = BorderStroke(width = 1.dp, color = WarmBorder),
+private fun HomeFeatureCardRow(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            FeatureInfoRow(
-                title = stringResource(R.string.home_feature_target_title),
-                description = stringResource(R.string.home_feature_target_desc),
-                glyph = {
-                    TargetPrecisionGlyph(
-                        tint = RoyalGold,
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .size(20.dp),
-                    )
-                },
-            )
-            HorizontalDivider(thickness = 1.dp, color = WarmBorder)
-            FeatureInfoRow(
-                title = stringResource(R.string.home_feature_offline_title),
-                description = stringResource(R.string.home_feature_offline_desc),
-                glyph = {
-                    OfflineShieldGlyph(
-                        tint = RoyalGold,
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .size(20.dp),
-                    )
-                },
-            )
-        }
+        TonalFeatureCard(
+            title = stringResource(R.string.home_feature_target_title),
+            description = stringResource(R.string.home_feature_target_short),
+            glyph = {
+                TargetPrecisionGlyph(
+                    tint = RoyalGold,
+                    modifier = Modifier.size(22.dp),
+                )
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        )
+        TonalFeatureCard(
+            title = stringResource(R.string.home_feature_offline_title),
+            description = stringResource(R.string.home_feature_offline_short),
+            glyph = {
+                OfflineShieldGlyph(
+                    tint = RoyalGold,
+                    modifier = Modifier.size(22.dp),
+                )
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+        )
     }
 }
 
 @Composable
-private fun FeatureInfoRow(
+private fun TonalFeatureCard(
     title: String,
     description: String,
     glyph: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
+    Surface(
+        modifier = modifier,
+        shape = PdfKnightCardShape,
+        color = WarmSand,
     ) {
-        glyph()
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
+            glyph()
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
@@ -478,7 +494,7 @@ private fun FeatureInfoRow(
 }
 
 @Composable
-private fun BottomPickActionDock(
+private fun FloatingPickCtaBar(
     onPickPdfClick: () -> Unit,
     entranceProgress: Float,
     reducedMotion: Boolean,
@@ -492,140 +508,105 @@ private fun BottomPickActionDock(
             durationMillis = PdfKnightMotion.SHORT_DURATION_MS,
             easing = FastOutSlowInEasing,
         ),
-        label = "dock_button_press_scale",
+        label = "cta_button_press_scale",
     )
 
-    Surface(
-        color = SoftIvory,
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .graphicsLayer {
                 alpha = entranceProgress
                 translationY = (1f - entranceProgress) * 8.dp.toPx()
             },
+        contentAlignment = Alignment.Center,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(thickness = 1.dp, color = WarmBorder)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Button(
-                    onClick = onPickPdfClick,
-                    interactionSource = interactionSource,
-                    modifier = Modifier
-                        .widthIn(max = 320.dp)
-                        .fillMaxWidth()
-                        .heightIn(min = 54.dp)
-                        .graphicsLayer {
-                            scaleX = pressScale
-                            scaleY = pressScale
-                        },
-                    shape = PdfKnightButtonShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RoyalRose,
-                        contentColor = OnRoyalRose,
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.btn_pick_pdf),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
+        Button(
+            onClick = onPickPdfClick,
+            interactionSource = interactionSource,
+            modifier = Modifier
+                .widthIn(max = 320.dp)
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                },
+            shape = PdfKnightButtonShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = RoyalRose,
+                contentColor = OnRoyalRose,
+            ),
+            elevation = ButtonDefaults.buttonElevation(
+                defaultElevation = 4.dp,
+                pressedElevation = 1.dp,
+            ),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        ) {
+            DocumentPlusGlyph(
+                tint = OnRoyalRose,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = stringResource(R.string.btn_pick_pdf),
+                style = MaterialTheme.typography.labelLarge,
+            )
         }
     }
 }
 
 @Composable
-private fun RoyalShieldCrownEmblem(
+private fun DocumentPlusGlyph(
+    tint: Color,
     modifier: Modifier = Modifier,
-    shieldFillColor: Color = Color.Transparent,
-    crownSettleProgress: Float = 1f,
 ) {
     Canvas(modifier = modifier) {
-        val sx = size.width / 48f
-        val sy = size.height / 48f
-        val crownOffsetY = -(1f - crownSettleProgress) * 4.dp.toPx()
+        val sx = size.width / 24f
+        val sy = size.height / 24f
         val stroke = Stroke(
             width = 1.75.dp.toPx(),
             cap = StrokeCap.Round,
             join = StrokeJoin.Round,
         )
 
-        val crownBodyPath = Path().apply {
-            moveTo(18.0f * sx, 13.2f * sy)
-            lineTo(16.6f * sx, 8.8f * sy)
-            quadraticTo(20.3f * sx, 12.5f * sy, 24.0f * sx, 6.3f * sy)
-            quadraticTo(27.7f * sx, 12.5f * sy, 31.4f * sx, 8.8f * sy)
-            lineTo(30.0f * sx, 13.2f * sy)
-            close()
-        }
-
-        withTransform({ translate(top = crownOffsetY) }) {
-            drawCircle(
-                color = RoyalGold,
-                radius = 1.1f * sx,
-                center = Offset(16.4f * sx, 8.2f * sy),
-            )
-            drawCircle(
-                color = RoyalGold,
-                radius = 1.25f * sx,
-                center = Offset(24.0f * sx, 5.5f * sy),
-            )
-            drawCircle(
-                color = RoyalGold,
-                radius = 1.1f * sx,
-                center = Offset(31.6f * sx, 8.2f * sy),
-            )
-            drawPath(path = crownBodyPath, color = RoyalGold)
-            drawRoundRect(
-                color = RoyalGold,
-                topLeft = Offset(18.0f * sx, 14.2f * sy),
-                size = Size(12.0f * sx, 1.3f * sy),
-                cornerRadius = CornerRadius(0.65f * sx, 0.65f * sy),
-            )
-        }
-
-        val shieldOuterPath = Path().apply {
-            moveTo(13.0f * sx, 20.0f * sy)
-            quadraticTo(13.0f * sx, 17.5f * sy, 15.5f * sx, 17.5f * sy)
-            lineTo(27.8f * sx, 17.5f * sy)
-            lineTo(35.0f * sx, 24.7f * sy)
-            lineTo(35.0f * sx, 28.2f * sy)
-            cubicTo(
-                35.0f * sx, 35.5f * sy,
-                30.5f * sx, 40.2f * sy,
-                24.0f * sx, 43.0f * sy,
-            )
-            cubicTo(
-                17.5f * sx, 40.2f * sy,
-                13.0f * sx, 35.5f * sy,
-                13.0f * sx, 28.2f * sy,
-            )
+        val documentPath = Path().apply {
+            moveTo(5.5f * sx, 4.8f * sy)
+            quadraticTo(5.5f * sx, 3.2f * sy, 7.1f * sx, 3.2f * sy)
+            lineTo(14.2f * sx, 3.2f * sy)
+            lineTo(18.5f * sx, 7.5f * sy)
+            lineTo(18.5f * sx, 19.2f * sy)
+            quadraticTo(18.5f * sx, 20.8f * sy, 16.9f * sx, 20.8f * sy)
+            lineTo(7.1f * sx, 20.8f * sy)
+            quadraticTo(5.5f * sx, 20.8f * sy, 5.5f * sx, 19.2f * sy)
             close()
         }
 
         val foldCreasePath = Path().apply {
-            moveTo(27.8f * sx, 17.5f * sy)
-            lineTo(27.8f * sx, 22.7f * sy)
-            quadraticTo(27.8f * sx, 24.7f * sy, 29.8f * sx, 24.7f * sy)
-            lineTo(35.0f * sx, 24.7f * sy)
+            moveTo(14.2f * sx, 3.2f * sy)
+            lineTo(14.2f * sx, 6.3f * sy)
+            quadraticTo(14.2f * sx, 7.5f * sy, 15.4f * sx, 7.5f * sy)
+            lineTo(18.5f * sx, 7.5f * sy)
         }
 
-        if (shieldFillColor != Color.Transparent) {
-            drawPath(path = shieldOuterPath, color = shieldFillColor)
-        }
-        drawPath(path = shieldOuterPath, color = RoyalRose, style = stroke)
-        drawPath(path = foldCreasePath, color = RoyalRose, style = stroke)
+        drawPath(path = documentPath, color = tint, style = stroke)
+        drawPath(path = foldCreasePath, color = tint, style = stroke)
+
+        drawLine(
+            color = tint,
+            start = Offset(9.2f * sx, 14.2f * sy),
+            end = Offset(14.8f * sx, 14.2f * sy),
+            strokeWidth = stroke.width,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = tint,
+            start = Offset(12.0f * sx, 11.4f * sy),
+            end = Offset(12.0f * sx, 17.0f * sy),
+            strokeWidth = stroke.width,
+            cap = StrokeCap.Round,
+        )
     }
 }
 
@@ -725,37 +706,6 @@ private fun OfflineShieldGlyph(
 
         drawPath(path = shieldPath, color = tint, style = stroke)
         drawPath(path = checkPath, color = tint, style = stroke)
-    }
-}
-
-@Composable
-private fun DownwardCueGlyph(
-    tint: Color,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier) {
-        val sx = size.width / 24f
-        val sy = size.height / 24f
-        val stroke = Stroke(
-            width = 1.75.dp.toPx(),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round,
-        )
-
-        drawLine(
-            color = tint,
-            start = Offset(12f * sx, 5.0f * sy),
-            end = Offset(12f * sx, 18.5f * sy),
-            strokeWidth = stroke.width,
-            cap = StrokeCap.Round,
-        )
-
-        val chevronPath = Path().apply {
-            moveTo(6.5f * sx, 13.5f * sy)
-            lineTo(12f * sx, 19.0f * sy)
-            lineTo(17.5f * sx, 13.5f * sy)
-        }
-        drawPath(path = chevronPath, color = tint, style = stroke)
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 val WarmCream = Color(0xFFFAF7F2)
 val SoftIvory = Color(0xFFFFFFFF)
+val WarmSand = Color(0xFFF2EBE1)
 val BlushTint = Color(0xFFF6EAEE)
 
 val RoyalRose = Color(0xFF942644)

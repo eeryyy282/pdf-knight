@@ -1,14 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PDF Knight</string>
+    <string name="splash_dedication">Only For Princess</string>
     <string name="home_subtitle">Pendamping setia untuk urusan PDF Princess</string>
     <string name="home_offline_note">Semua proses dilakukan langsung di perangkat, tanpa internet dan tanpa unggah berkas.</string>
     <string name="home_card_title">Ringkas ukuran PDF sesuai target</string>
     <string name="home_card_description">Pilih berkas PDF lalu tentukan batas ukuran agar pas untuk diunggah.</string>
     <string name="home_tap_to_select">Ketuk area ini atau tombol di bawah</string>
+    <string name="home_preset_200kb">200 KB</string>
+    <string name="home_preset_500kb">500 KB</string>
+    <string name="home_preset_1mb">1 MB</string>
+    <string name="home_preset_2mb">2 MB</string>
     <string name="home_feature_target_title">Target ukuran presisi</string>
+    <string name="home_feature_target_short">200 KB – 2 MB &amp; khusus</string>
     <string name="home_feature_target_desc">Preset 200 KB, 500 KB, 1000 KB, 2000 KB, atau ukuran khusus</string>
     <string name="home_feature_offline_title">Diproses offline di perangkat</string>
+    <string name="home_feature_offline_short">Diproses langsung di HP</string>
     <string name="home_feature_offline_desc">Berkas tidak pernah diunggah ke server mana pun</string>
     <string name="btn_pick_pdf">Pilih Dokumen PDF</string>
     <string name="btn_change_pdf">Ganti Berkas</string>

@@ -14,9 +14,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-val PdfKnightCardShape = RoundedCornerShape(12.dp)
-val PdfKnightPickerShape = RoundedCornerShape(16.dp)
-val PdfKnightButtonShape = RoundedCornerShape(10.dp)
+val PdfKnightCardShape = RoundedCornerShape(18.dp)
+val PdfKnightPickerShape = RoundedCornerShape(24.dp)
+val PdfKnightButtonShape = RoundedCornerShape(16.dp)
 val PdfKnightChipShape = RoundedCornerShape(10.dp)
 
 val PdfKnightShapes = Shapes(
@@ -48,7 +48,7 @@ private val PdfKnightLightColorScheme = lightColorScheme(
     onSurfaceVariant = WarmSlate,
     surfaceContainerLowest = SoftIvory,
     surfaceContainerLow = WarmCream,
-    surfaceContainer = BlushTint,
+    surfaceContainer = WarmSand,
     surfaceContainerHigh = BlushTint,
     surfaceContainerHighest = BlushContainer,
     outline = WarmBorder,

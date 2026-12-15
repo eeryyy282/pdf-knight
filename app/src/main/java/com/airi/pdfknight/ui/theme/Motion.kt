@@ -12,6 +12,8 @@ object PdfKnightMotion {
     const val STAGGER_DELAY_MS = 70
     const val IDLE_FLOAT_DURATION_MS = 2600
     const val IDLE_RING_DURATION_MS = 2600
+    const val SPLASH_TOTAL_HOLD_MS = 1350L
+    const val SPLASH_EXIT_FADE_MS = 320
     const val PRESS_SCALE_CARD = 0.985f
     const val PRESS_SCALE_BUTTON = 0.98f
 }
