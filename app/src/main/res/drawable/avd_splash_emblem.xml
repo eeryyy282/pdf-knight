@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_splash_emblem">
+    <target
+        android:name="shield_group"
+        android:animation="@animator/splash_shield_enter" />
+    <target
+        android:name="shield_body"
+        android:animation="@animator/splash_shield_fade" />
+    <target
+        android:name="shield_crease"
+        android:animation="@animator/splash_shield_fade" />
+    <target
+        android:name="crown_group"
+        android:animation="@animator/splash_crown_settle" />
+    <target
+        android:name="crown_path"
+        android:animation="@animator/splash_crown_fade" />
+</animated-vector>

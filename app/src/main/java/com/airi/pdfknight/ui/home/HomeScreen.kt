@@ -1,8 +1,15 @@
 package com.airi.pdfknight.ui.home
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,6 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -41,6 +51,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +66,7 @@ import com.airi.pdfknight.ui.theme.DeepCharcoal
 import com.airi.pdfknight.ui.theme.OnRoyalRose
 import com.airi.pdfknight.ui.theme.PdfKnightButtonShape
 import com.airi.pdfknight.ui.theme.PdfKnightCardShape
+import com.airi.pdfknight.ui.theme.PdfKnightMotion
 import com.airi.pdfknight.ui.theme.PdfKnightPickerShape
 import com.airi.pdfknight.ui.theme.PdfKnightTheme
 import com.airi.pdfknight.ui.theme.RoyalGold
@@ -61,17 +75,65 @@ import com.airi.pdfknight.ui.theme.SoftIvory
 import com.airi.pdfknight.ui.theme.WarmBorder
 import com.airi.pdfknight.ui.theme.WarmCream
 import com.airi.pdfknight.ui.theme.WarmSlate
+import com.airi.pdfknight.ui.theme.rememberReducedMotionEnabled
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun HomeScreen(
     onPickPdfClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isEntranceReady: Boolean = true,
 ) {
+    val reducedMotion = rememberReducedMotionEnabled()
+    val skipEntrance = reducedMotion || LocalInspectionMode.current
+
+    val pickerProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
+    val crownSettleProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
+    val infoProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
+    val dockProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
+
+    LaunchedEffect(isEntranceReady, skipEntrance) {
+        if (skipEntrance) {
+            pickerProgress.snapTo(1f)
+            crownSettleProgress.snapTo(1f)
+            infoProgress.snapTo(1f)
+            dockProgress.snapTo(1f)
+        } else if (isEntranceReady) {
+            val mediumSpec = tween<Float>(
+                durationMillis = PdfKnightMotion.MEDIUM_DURATION_MS,
+                easing = FastOutSlowInEasing,
+            )
+            launch { pickerProgress.animateTo(targetValue = 1f, animationSpec = mediumSpec) }
+            launch { crownSettleProgress.animateTo(targetValue = 1f, animationSpec = mediumSpec) }
+            launch {
+                delay(PdfKnightMotion.STAGGER_DELAY_MS.milliseconds)
+                infoProgress.animateTo(targetValue = 1f, animationSpec = mediumSpec)
+            }
+            launch {
+                dockProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = PdfKnightMotion.DOCK_ENTRANCE_DURATION_MS,
+                        easing = FastOutSlowInEasing,
+                    ),
+                )
+            }
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { HomeTopBar() },
-        bottomBar = { BottomPickActionDock(onPickPdfClick = onPickPdfClick) },
+        bottomBar = {
+            BottomPickActionDock(
+                onPickPdfClick = onPickPdfClick,
+                entranceProgress = dockProgress.value,
+                reducedMotion = reducedMotion,
+            )
+        },
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -86,11 +148,22 @@ fun HomeScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 24.dp),
             ) {
-                DocumentPickerSurface(onClick = onPickPdfClick)
+                DocumentPickerSurface(
+                    onClick = onPickPdfClick,
+                    entranceProgress = pickerProgress.value,
+                    crownSettleProgress = crownSettleProgress.value,
+                    reducedMotion = reducedMotion,
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                HomeFeatureInfoSurface()
+                HomeFeatureInfoSurface(
+                    modifier = Modifier.graphicsLayer {
+                        val progress = infoProgress.value
+                        alpha = progress
+                        translationY = (1f - progress) * 12.dp.toPx()
+                    },
+                )
             }
         }
     }
@@ -142,14 +215,44 @@ private fun HomeTopBar(modifier: Modifier = Modifier) {
 @Composable
 private fun DocumentPickerSurface(
     onClick: () -> Unit,
+    entranceProgress: Float,
+    crownSettleProgress: Float,
+    reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (!reducedMotion && isPressed) PdfKnightMotion.PRESS_SCALE_CARD else 1f,
+        animationSpec = tween(
+            durationMillis = PdfKnightMotion.SHORT_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "picker_press_scale",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isPressed) RoyalRose else WarmBorder,
+        animationSpec = tween(
+            durationMillis = if (reducedMotion) 0 else PdfKnightMotion.SHORT_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "picker_border_color",
+    )
+
     Surface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
+        interactionSource = interactionSource,
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = entranceProgress
+                translationY = (1f - entranceProgress) * 12.dp.toPx()
+                scaleX = pressScale
+                scaleY = pressScale
+            },
         shape = PdfKnightPickerShape,
         color = SoftIvory,
-        border = BorderStroke(width = 1.dp, color = WarmBorder),
+        border = BorderStroke(width = 1.dp, color = borderColor),
     ) {
         Column(
             modifier = Modifier
@@ -166,6 +269,7 @@ private fun DocumentPickerSurface(
                 RoyalShieldCrownEmblem(
                     modifier = Modifier.size(48.dp),
                     shieldFillColor = SoftIvory,
+                    crownSettleProgress = crownSettleProgress,
                 )
             }
 
@@ -271,11 +375,29 @@ private fun FeatureInfoRow(
 @Composable
 private fun BottomPickActionDock(
     onPickPdfClick: () -> Unit,
+    entranceProgress: Float,
+    reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (!reducedMotion && isPressed) PdfKnightMotion.PRESS_SCALE_BUTTON else 1f,
+        animationSpec = tween(
+            durationMillis = PdfKnightMotion.SHORT_DURATION_MS,
+            easing = FastOutSlowInEasing,
+        ),
+        label = "dock_button_press_scale",
+    )
+
     Surface(
         color = SoftIvory,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = entranceProgress
+                translationY = (1f - entranceProgress) * 8.dp.toPx()
+            },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(thickness = 1.dp, color = WarmBorder)
@@ -288,10 +410,15 @@ private fun BottomPickActionDock(
             ) {
                 Button(
                     onClick = onPickPdfClick,
+                    interactionSource = interactionSource,
                     modifier = Modifier
                         .widthIn(max = 320.dp)
                         .fillMaxWidth()
-                        .heightIn(min = 54.dp),
+                        .heightIn(min = 54.dp)
+                        .graphicsLayer {
+                            scaleX = pressScale
+                            scaleY = pressScale
+                        },
                     shape = PdfKnightButtonShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = RoyalRose,
@@ -317,10 +444,12 @@ private fun BottomPickActionDock(
 private fun RoyalShieldCrownEmblem(
     modifier: Modifier = Modifier,
     shieldFillColor: Color = Color.Transparent,
+    crownSettleProgress: Float = 1f,
 ) {
     Canvas(modifier = modifier) {
         val sx = size.width / 48f
         val sy = size.height / 48f
+        val crownOffsetY = -(1f - crownSettleProgress) * 4.dp.toPx()
         val stroke = Stroke(
             width = 1.75.dp.toPx(),
             cap = StrokeCap.Round,
@@ -336,28 +465,30 @@ private fun RoyalShieldCrownEmblem(
             close()
         }
 
-        drawCircle(
-            color = RoyalGold,
-            radius = 1.1f * sx,
-            center = Offset(16.4f * sx, 8.2f * sy),
-        )
-        drawCircle(
-            color = RoyalGold,
-            radius = 1.25f * sx,
-            center = Offset(24.0f * sx, 5.5f * sy),
-        )
-        drawCircle(
-            color = RoyalGold,
-            radius = 1.1f * sx,
-            center = Offset(31.6f * sx, 8.2f * sy),
-        )
-        drawPath(path = crownBodyPath, color = RoyalGold)
-        drawRoundRect(
-            color = RoyalGold,
-            topLeft = Offset(18.0f * sx, 14.2f * sy),
-            size = Size(12.0f * sx, 1.3f * sy),
-            cornerRadius = CornerRadius(0.65f * sx, 0.65f * sy),
-        )
+        withTransform({ translate(top = crownOffsetY) }) {
+            drawCircle(
+                color = RoyalGold,
+                radius = 1.1f * sx,
+                center = Offset(16.4f * sx, 8.2f * sy),
+            )
+            drawCircle(
+                color = RoyalGold,
+                radius = 1.25f * sx,
+                center = Offset(24.0f * sx, 5.5f * sy),
+            )
+            drawCircle(
+                color = RoyalGold,
+                radius = 1.1f * sx,
+                center = Offset(31.6f * sx, 8.2f * sy),
+            )
+            drawPath(path = crownBodyPath, color = RoyalGold)
+            drawRoundRect(
+                color = RoyalGold,
+                topLeft = Offset(18.0f * sx, 14.2f * sy),
+                size = Size(12.0f * sx, 1.3f * sy),
+                cornerRadius = CornerRadius(0.65f * sx, 0.65f * sy),
+            )
+        }
 
         val shieldOuterPath = Path().apply {
             moveTo(13.0f * sx, 20.0f * sy)

@@ -90,3 +90,13 @@ Keep copy warm, concise, and functional ("say what it does") with a gentle knigh
 | `error_encrypted_pdf` | `PDF ini terkunci kata sandi sehingga belum bisa diringkas.` |
 | `error_invalid_pdf` | `Berkas tidak dapat dibaca. Pastikan file adalah PDF yang valid.` |
 | `error_generic` | `Terjadi kendala saat memproses berkas. Silakan coba lagi.` |
+
+## 7. Splash Screen & Motion System
+- **Native Starting Splash (`Theme.PDFKnight.Starting`)**:
+    - Backed by `androidx.core:core-splashscreen` with `windowSplashScreenBackground = @color/warm_cream`, `windowSplashScreenAnimatedIcon = @drawable/avd_splash_emblem`, and `postSplashScreenTheme = @style/Theme.PDFKnight`.
+    - `avd_splash_emblem` animates `ic_splash_emblem` (`108x108` viewport with the `RoyalRose` folded-corner shield + `RoyalGold` crown safely centered inside the inner `56x56` safe zone): the shield fades/scales cleanly from `0.90` to `1.0` (`380ms`), and the crown fades in and settles `6` viewport units downward (`120ms` offset, `360ms` decelerate, zero bounce).
+    - `MainActivity` holds cold start at most `480ms` (bypassed immediately if `!ValueAnimator.areAnimatorsEnabled()`), fades the splash out (`240ms`, `fast_out_slow_in`) with a subtle `1.06x` icon scale, and hands off `isEntranceReady` to `HomeScreen`.
+- **Centralized Compose Motion (`ui/theme/Motion.kt`)**:
+    - `PdfKnightMotion` standardizes durations (`160ms` press feedback, `280ms` dock entrance, `320ms` card/crown entrance, `70ms` stagger) and subtle tactile scales (`0.985f` cards, `0.98f` primary CTA) using `FastOutSlowInEasing`.
+    - `rememberReducedMotionEnabled()` inspects `ValueAnimator.areAnimatorsEnabled()` (returning `false` in `LocalInspectionMode` so Android Studio `@Preview` renders the settled state) to disable entrance translations and press scaling when reduced motion is active.
+    - Strictly avoid bouncing/rubbery springs, infinite idle loops, or blocking cold start delays.
