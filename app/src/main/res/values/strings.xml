@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PDF Knight</string>
+    <string name="home_subtitle">Pendamping setia untuk urusan PDF Princess</string>
+    <string name="home_offline_note">Semua proses dilakukan langsung di perangkat, tanpa internet dan tanpa unggah berkas.</string>
+    <string name="home_card_title">Ringkas ukuran PDF sesuai target</string>
+    <string name="home_card_description">Pilih berkas PDF lalu tentukan batas ukuran agar pas untuk diunggah.</string>
+    <string name="home_tap_to_select">Ketuk area ini atau tombol di bawah</string>
+    <string name="home_feature_target_title">Target ukuran presisi</string>
+    <string name="home_feature_target_desc">Preset 200 KB, 500 KB, 1000 KB, 2000 KB, atau ukuran khusus</string>
+    <string name="home_feature_offline_title">Diproses offline di perangkat</string>
+    <string name="home_feature_offline_desc">Berkas tidak pernah diunggah ke server mana pun</string>
+    <string name="btn_pick_pdf">Pilih Dokumen PDF</string>
+    <string name="btn_change_pdf">Ganti Berkas</string>
+    <string name="label_target_size">Pilih Target Ukuran</string>
+    <string name="label_custom_size">Ukuran Khusus</string>
+    <string name="label_advanced_options">Opsi Lanjutan</string>
+    <string name="label_grayscale_toggle">Mode Hitam Putih</string>
+    <string name="desc_grayscale_toggle">Mengurangi ukuran berkas lebih jauh untuk dokumen yang tidak butuh warna</string>
+    <string name="btn_compress_now">Ringkas PDF Sekarang</string>
+    <string name="btn_cancel">Batalkan</string>
+    <string name="status_compressing_stage1">Ksatria sedang meringkas berkas tanpa mengubah teks&#8230;</string>
+    <string name="status_compressing_stage2">Menyesuaikan kualitas halaman agar pas dengan target ukuran&#8230;</string>
+    <string name="result_title_success">Misi selesai!</string>
+    <string name="badge_text_preserved">Teks tetap bisa disalin</string>
+    <string name="badge_rasterized_exact">Mode target ketat diterapkan</string>
+    <string name="warning_best_effort">Ukuran ini adalah hasil terkecil yang tetap nyaman dibaca. Coba periksa pratinjau atau aktifkan Mode Hitam Putih.</string>
+    <string name="notice_already_smaller">Berkas sudah lebih kecil dari target yang dipilih.</string>
+    <string name="btn_preview">Pratinjau Hasil</string>
+    <string name="btn_save_pdf">Simpan PDF</string>
+    <string name="btn_share_pdf">Bagikan</string>
+    <string name="btn_compress_another">Kompres Berkas Lain</string>
+    <string name="error_encrypted_pdf">PDF ini terkunci kata sandi sehingga belum bisa diringkas.</string>
+    <string name="error_invalid_pdf">Berkas tidak dapat dibaca. Pastikan file adalah PDF yang valid.</string>
+    <string name="error_generic">Terjadi kendala saat memproses berkas. Silakan coba lagi.</string>
+</resources>
