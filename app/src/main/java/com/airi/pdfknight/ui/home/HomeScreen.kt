@@ -2,14 +2,20 @@ package com.airi.pdfknight.ui.home
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseInOutSine
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,7 +45,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -174,37 +182,55 @@ fun HomeScreen(
 private fun HomeTopBar(modifier: Modifier = Modifier) {
     Column(modifier = modifier.fillMaxWidth()) {
         TopAppBar(
-            expandedHeight = 72.dp,
+            expandedHeight = 76.dp,
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = WarmCream,
                 titleContentColor = DeepCharcoal,
             ),
             title = {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RoyalShieldCrownEmblem(
-                            modifier = Modifier.size(24.dp),
-                            shieldFillColor = Color.Transparent,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 12.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.size(40.dp),
+                        shape = PdfKnightButtonShape,
+                        color = BlushTint,
+                        border = BorderStroke(width = 1.dp, color = WarmBorder),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            RoyalShieldCrownEmblem(
+                                modifier = Modifier.size(30.dp),
+                                shieldFillColor = SoftIvory,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.app_name),
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = 22.sp,
-                                lineHeight = 28.sp,
+                                fontSize = 20.sp,
+                                lineHeight = 24.sp,
                             ),
                             color = DeepCharcoal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.home_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WarmSlate,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text(
-                        text = stringResource(R.string.home_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = WarmSlate,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
             },
         )
@@ -220,6 +246,40 @@ private fun DocumentPickerSurface(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val idleMotionActive = !reducedMotion && !LocalInspectionMode.current
+    val idleFloatDp: State<Float>
+    val idleRingProgress: State<Float>
+    if (idleMotionActive) {
+        val infiniteTransition = rememberInfiniteTransition(label = "picker_idle_motion")
+        idleFloatDp = infiniteTransition.animateFloat(
+            initialValue = -2.5f,
+            targetValue = 2.5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = PdfKnightMotion.IDLE_FLOAT_DURATION_MS,
+                    easing = EaseInOutSine,
+                ),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "picker_idle_float",
+        )
+        idleRingProgress = infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = PdfKnightMotion.IDLE_RING_DURATION_MS,
+                    easing = FastOutSlowInEasing,
+                ),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "picker_idle_ring",
+        )
+    } else {
+        idleFloatDp = remember { mutableFloatStateOf(0f) }
+        idleRingProgress = remember { mutableFloatStateOf(0f) }
+    }
+
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -261,16 +321,43 @@ private fun DocumentPickerSurface(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .background(color = BlushTint, shape = CircleShape),
+                modifier = Modifier.size(80.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                RoyalShieldCrownEmblem(
-                    modifier = Modifier.size(48.dp),
-                    shieldFillColor = SoftIvory,
-                    crownSettleProgress = crownSettleProgress,
-                )
+                if (idleMotionActive) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val progress = idleRingProgress.value
+                        val minRadiusPx = 32.dp.toPx()
+                        val maxRadiusPx = 40.dp.toPx() - 0.5.dp.toPx()
+                        val radiusPx = minRadiusPx + ((maxRadiusPx - minRadiusPx) * progress)
+                        val alpha = 0.26f * (1f - progress)
+                        if (alpha > 0f) {
+                            drawCircle(
+                                color = RoyalRose.copy(alpha = alpha),
+                                radius = radiusPx,
+                                style = Stroke(width = 1.dp.toPx()),
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .background(color = BlushTint, shape = CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    RoyalShieldCrownEmblem(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .graphicsLayer {
+                                if (idleMotionActive) {
+                                    translationY = idleFloatDp.value.dp.toPx()
+                                }
+                            },
+                        shieldFillColor = SoftIvory,
+                        crownSettleProgress = crownSettleProgress,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -293,12 +380,30 @@ private fun DocumentPickerSurface(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = stringResource(R.string.home_tap_to_select),
-                style = MaterialTheme.typography.labelMedium,
-                color = RoyalRose,
-                textAlign = TextAlign.Center,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_tap_to_select),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = RoyalRose,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                DownwardCueGlyph(
+                    tint = RoyalRose,
+                    modifier = Modifier
+                        .size(16.dp)
+                        .graphicsLayer {
+                            if (idleMotionActive) {
+                                val chevronGlideDp = (idleFloatDp.value + 2.5f) * 0.5f
+                                translationY = chevronGlideDp.dp.toPx()
+                            }
+                        },
+                )
+            }
         }
     }
 }
@@ -620,6 +725,37 @@ private fun OfflineShieldGlyph(
 
         drawPath(path = shieldPath, color = tint, style = stroke)
         drawPath(path = checkPath, color = tint, style = stroke)
+    }
+}
+
+@Composable
+private fun DownwardCueGlyph(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val sx = size.width / 24f
+        val sy = size.height / 24f
+        val stroke = Stroke(
+            width = 1.75.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        )
+
+        drawLine(
+            color = tint,
+            start = Offset(12f * sx, 5.0f * sy),
+            end = Offset(12f * sx, 18.5f * sy),
+            strokeWidth = stroke.width,
+            cap = StrokeCap.Round,
+        )
+
+        val chevronPath = Path().apply {
+            moveTo(6.5f * sx, 13.5f * sy)
+            lineTo(12f * sx, 19.0f * sy)
+            lineTo(17.5f * sx, 13.5f * sy)
+        }
+        drawPath(path = chevronPath, color = tint, style = stroke)
     }
 }
 

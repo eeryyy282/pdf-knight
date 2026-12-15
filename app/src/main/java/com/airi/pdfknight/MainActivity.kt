@@ -27,12 +27,13 @@ import com.airi.pdfknight.ui.theme.WarmCream
 class MainActivity : ComponentActivity() {
 
     private var isSplashFinished by mutableStateOf(value = false)
+    private var coldStartTimestampMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
 
-        val coldStartTimestampMs = SystemClock.uptimeMillis()
+        coldStartTimestampMs = SystemClock.uptimeMillis()
         val animatorsEnabled = ValueAnimator.areAnimatorsEnabled()
         isSplashFinished = (savedInstanceState != null) || !animatorsEnabled
 
@@ -48,6 +49,8 @@ class MainActivity : ComponentActivity() {
                 splashScreenViewProvider.remove()
                 return@setOnExitAnimationListener
             }
+
+            splashScreenViewProvider.view.setBackgroundColor(WarmCream.toArgb())
 
             val fadeOut = ObjectAnimator.ofFloat(
                 splashScreenViewProvider.view,
@@ -128,9 +131,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val SPLASH_HOLD_DURATION_MS = 480L
-        const val SPLASH_EXIT_DURATION_MS = 240L
-        const val SPLASH_FALLBACK_BUFFER_MS = 80L
+        const val SPLASH_HOLD_DURATION_MS = 1000L
+        const val SPLASH_EXIT_DURATION_MS = 300L
+        const val SPLASH_FALLBACK_BUFFER_MS = 120L
         const val SPLASH_EXIT_ICON_SCALE = 1.06f
     }
 }

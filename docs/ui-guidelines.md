@@ -44,7 +44,7 @@ Centralize all colors in `ui/theme/Color.kt` so future visual adjustments only r
 - **Numeric Alignment**: Apply `fontFeatureSettings = "tnum"` on numeric styles (`titleMedium`, `titleSmall`, `labelMedium`, `labelSmall`) and metrics so file sizes, page counts, and percentages stay aligned.
 
 ## 5. Shapes, Layout & Elevation
-- **Top Bar**: Material 3 `TopAppBar` on `WarmCream` separated by a `1dp` `WarmBorder` hairline divider.
+- **Top Bar**: `76dp` Material 3 `TopAppBar` on `WarmCream` with a `40dp` rounded-square header emblem badge (`10dp` radius, `BlushTint` fill, `1dp` `WarmBorder` stroke, `30dp` `RoyalShieldCrownEmblem`) aligned alongside the stacked brand wordmark (`20sp`/`24sp` Serif) and subtitle, separated by a `1dp` `WarmBorder` hairline divider.
 - **Interactive Picker Surface**: `16dp` corner radius (`PdfKnightPickerShape`), `SoftIvory` fill, `1dp` `WarmBorder` stroke, `24dp` internal padding.
 - **Cards & Info List Surfaces**: `12dp` corner radius (`PdfKnightCardShape`), flat `0dp` elevation with a crisp `1dp` `WarmBorder` stroke and `1dp` `WarmBorder` internal dividers.
 - **Bottom Action Dock**: `SoftIvory` `Surface` with a `1dp` `WarmBorder` top divider and `navigationBarsPadding()`.
@@ -58,7 +58,7 @@ Keep copy warm, concise, and functional ("say what it does") with a gentle knigh
 | Key | Indonesian Copy |
 | :--- | :--- |
 | `app_name` | `PDF Knight` |
-| `home_subtitle` | `Pendamping setia untuk urusan PDF Yulti` |
+| `home_subtitle` | `Pendamping setia untuk urusan PDF Princess` |
 | `home_offline_note` | `Semua proses dilakukan langsung di perangkat, tanpa internet dan tanpa unggah berkas.` |
 | `home_card_title` | `Ringkas ukuran PDF sesuai target` |
 | `home_card_description` | `Pilih berkas PDF lalu tentukan batas ukuran agar pas untuk diunggah.` |
@@ -92,11 +92,15 @@ Keep copy warm, concise, and functional ("say what it does") with a gentle knigh
 | `error_generic` | `Terjadi kendala saat memproses berkas. Silakan coba lagi.` |
 
 ## 7. Splash Screen & Motion System
+- **Dark-Mode Light-Splash Lock (`values/themes.xml`, `values-night/themes.xml`, `PdfKnightApplication`)**:
+    - Both `Theme.PDFKnight` and `Theme.PDFKnight.Starting` lock light mode across day and night configurations (`isLightTheme = true`, `android:forceDarkAllowed = false`, `android:colorBackground = @color/warm_cream`, light status and navigation bars; `Theme.PDFKnight.Starting` sets `android:colorBackground` without overriding `android:windowBackground`).
+    - `PdfKnightApplication` enforces `UiModeManager.MODE_NIGHT_NO` on Android 12+ (`API 31+`) during startup, and `MainActivity` sets the splash container background to `WarmCream` immediately before running the exit fade.
 - **Native Starting Splash (`Theme.PDFKnight.Starting`)**:
-    - Backed by `androidx.core:core-splashscreen` with `windowSplashScreenBackground = @color/warm_cream`, `windowSplashScreenAnimatedIcon = @drawable/avd_splash_emblem`, and `postSplashScreenTheme = @style/Theme.PDFKnight`.
-    - `avd_splash_emblem` animates `ic_splash_emblem` (`108x108` viewport with the `RoyalRose` folded-corner shield + `RoyalGold` crown safely centered inside the inner `56x56` safe zone): the shield fades/scales cleanly from `0.90` to `1.0` (`380ms`), and the crown fades in and settles `6` viewport units downward (`120ms` offset, `360ms` decelerate, zero bounce).
-    - `MainActivity` holds cold start at most `480ms` (bypassed immediately if `!ValueAnimator.areAnimatorsEnabled()`), fades the splash out (`240ms`, `fast_out_slow_in`) with a subtle `1.06x` icon scale, and hands off `isEntranceReady` to `HomeScreen`.
+    - Backed by `androidx.core:core-splashscreen` (`windowSplashScreenBackground = @color/warm_cream`, `windowSplashScreenAnimatedIcon = @drawable/avd_splash_emblem`, `windowSplashScreenAnimationDuration = 1000`, `postSplashScreenTheme = @style/Theme.PDFKnight`, plus matching `android:windowSplashScreen*` attributes on API 31+).
+    - `avd_splash_emblem` animates `ic_splash_emblem` (`108x108` viewport shifted `+2.0` viewport units downward so the `-12.0` pre-settle crown remains safely inside Android 12+'s circular splash mask): the shield scales `0.82` -> `1.0` (`500ms`) and fades in (`360ms`), while the crown holds `240ms` at `-12.0`, fades in (`420ms`), and settles smoothly to `0.0` (`520ms`, `linear_out_slow_in`, zero bounce).
+    - `MainActivity` holds cold start up to `1000ms` (with a `120ms` fallback buffer, bypassed immediately if `!ValueAnimator.areAnimatorsEnabled()`), fades the splash out (`300ms`, `fast_out_slow_in`) with a subtle `1.06x` icon scale, and hands off `isEntranceReady` to `HomeScreen`.
 - **Centralized Compose Motion (`ui/theme/Motion.kt`)**:
-    - `PdfKnightMotion` standardizes durations (`160ms` press feedback, `280ms` dock entrance, `320ms` card/crown entrance, `70ms` stagger) and subtle tactile scales (`0.985f` cards, `0.98f` primary CTA) using `FastOutSlowInEasing`.
-    - `rememberReducedMotionEnabled()` inspects `ValueAnimator.areAnimatorsEnabled()` (returning `false` in `LocalInspectionMode` so Android Studio `@Preview` renders the settled state) to disable entrance translations and press scaling when reduced motion is active.
-    - Strictly avoid bouncing/rubbery springs, infinite idle loops, or blocking cold start delays.
+    - `PdfKnightMotion` standardizes durations (`160ms` press feedback, `280ms` dock entrance, `320ms` card/crown entrance, `70ms` stagger, `2600ms` calm idle medallion float and concentric ring pulse) and subtle tactile scales (`0.985f` cards, `0.98f` primary CTA) using `FastOutSlowInEasing` and `EaseInOutSine`.
+    - In `DocumentPickerSurface`, when `!reducedMotion && !LocalInspectionMode.current`, a calm `2600ms` idle loop gently floats the `48dp` medallion (`-2.5dp` to `2.5dp`), pulses a `1dp` `RoyalRose` concentric ring (`64dp -> 80dp`, `0.26f -> 0f` alpha) inside a fixed `80dp` container (zero layout shift), and glides the `16dp` `DownwardCueGlyph` (`0dp` to `2.5dp`) beside the tap prompt.
+    - `rememberReducedMotionEnabled()` inspects `ValueAnimator.areAnimatorsEnabled()` (returning `false` in `LocalInspectionMode` so Android Studio `@Preview` renders the settled state) to disable entrance translations, idle loops, and press scaling when reduced motion is active.
+    - Strictly avoid bouncing/rubbery springs, flashy idle loops, or unguarded cold-start blocking delays.
