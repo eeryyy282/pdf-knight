@@ -31,11 +31,17 @@ class PdfCacheManager(
         return File.createTempFile("${safePrefix}_", PDF_EXTENSION, jobDir)
     }
 
-    fun createFinalOutputFile(prefix: String): File {
+    fun createSourcePdfFile(prefix: String = "source"): File =
+        createWorkPdfFile(prefix = prefix, fallback = "source")
+
+    fun createFinalOutputFile(prefix: String): File =
+        createWorkPdfFile(prefix = prefix, fallback = "compressed")
+
+    private fun createWorkPdfFile(prefix: String, fallback: String): File {
         if (!workDir.exists()) {
             workDir.mkdirs()
         }
-        val safePrefix = sanitizePrefix(prefix, fallback = "compressed")
+        val safePrefix = sanitizePrefix(prefix, fallback = fallback)
         return File.createTempFile("${safePrefix}_", PDF_EXTENSION, workDir)
     }
 

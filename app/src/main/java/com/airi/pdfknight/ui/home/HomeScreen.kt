@@ -1,5 +1,8 @@
 package com.airi.pdfknight.ui.home
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutSine
@@ -11,6 +14,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,9 +41,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -65,7 +75,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.airi.pdfknight.R
+import com.airi.pdfknight.domain.model.CompressionResult
+import com.airi.pdfknight.domain.model.CompressionStage
+import com.airi.pdfknight.domain.model.CompressionStatus
+import com.airi.pdfknight.domain.model.PdfDocumentInfo
+import com.airi.pdfknight.domain.model.TargetSizeUnit
 import com.airi.pdfknight.ui.components.RoyalShieldCrownEmblem
+import com.airi.pdfknight.ui.preview.PdfPreviewDialog
 import com.airi.pdfknight.ui.theme.BlushContainer
 import com.airi.pdfknight.ui.theme.BlushTint
 import com.airi.pdfknight.ui.theme.DeepCharcoal
@@ -86,15 +102,131 @@ import com.airi.pdfknight.ui.theme.WarmSlate
 import com.airi.pdfknight.ui.theme.rememberReducedMotionEnabled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun HomeScreen(
+    uiState: CompressionUiState,
+    snackbarHostState: SnackbarHostState,
     onPickPdfClick: () -> Unit,
+    onPresetSelected: (Int) -> Unit,
+    onCustomModeSelected: () -> Unit,
+    onCustomInputChanged: (String) -> Unit,
+    onCustomUnitChanged: (TargetSizeUnit) -> Unit,
+    onToggleAdvancedOptions: () -> Unit,
+    onGrayscaleChanged: (Boolean) -> Unit,
+    onStartCompressionClick: () -> Unit,
+    onCancelCompressionClick: () -> Unit,
+    onOpenPreviewClick: () -> Unit,
+    onClosePreviewClick: () -> Unit,
+    onSavePdfClick: () -> Unit,
+    onSharePdfClick: () -> Unit,
+    onAdjustSettingsClick: () -> Unit,
+    onCompressAnotherClick: () -> Unit,
+    onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
     isEntranceReady: Boolean = true,
 ) {
     val reducedMotion = rememberReducedMotionEnabled()
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { HomeTopBar() },
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = PdfKnightButtonShape,
+                    containerColor = DeepCharcoal,
+                    contentColor = SoftIvory,
+                )
+            }
+        },
+    ) { innerPadding ->
+        AnimatedContent(
+            targetState = uiState,
+            contentKey = { state -> state::class },
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            transitionSpec = {
+                if (reducedMotion) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    fadeIn(
+                        animationSpec = tween(
+                            durationMillis = 220,
+                            easing = FastOutSlowInEasing,
+                        ),
+                    ) togetherWith fadeOut(
+                        animationSpec = tween(
+                            durationMillis = 160,
+                            easing = FastOutSlowInEasing,
+                        ),
+                    )
+                }
+            },
+            label = "home_ui_state_transition",
+        ) { state ->
+            when (state) {
+                is CompressionUiState.Idle -> IdleHomeContent(
+                    error = state.error,
+                    isEntranceReady = isEntranceReady,
+                    reducedMotion = reducedMotion,
+                    onPickPdfClick = onPickPdfClick,
+                    onDismissError = onDismissError,
+                )
+                is CompressionUiState.Validating -> ValidatingContent(
+                    displayName = state.displayName,
+                )
+                is CompressionUiState.FileSelected -> FileSelectedContent(
+                    state = state,
+                    onChangeFileClick = onPickPdfClick,
+                    onPresetSelected = onPresetSelected,
+                    onCustomModeSelected = onCustomModeSelected,
+                    onCustomInputChanged = onCustomInputChanged,
+                    onCustomUnitChanged = onCustomUnitChanged,
+                    onToggleAdvancedOptions = onToggleAdvancedOptions,
+                    onGrayscaleChanged = onGrayscaleChanged,
+                    onStartCompressionClick = onStartCompressionClick,
+                    onDismissError = onDismissError,
+                )
+                is CompressionUiState.Compressing -> CompressingContent(
+                    state = state,
+                    onCancelClick = onCancelCompressionClick,
+                )
+                is CompressionUiState.ResultReady -> ResultReadyContent(
+                    state = state,
+                    onSavePdfClick = onSavePdfClick,
+                    onOpenPreviewClick = onOpenPreviewClick,
+                    onSharePdfClick = onSharePdfClick,
+                    onAdjustSettingsClick = onAdjustSettingsClick,
+                    onCompressAnotherClick = onCompressAnotherClick,
+                )
+            }
+        }
+
+        if (uiState is CompressionUiState.ResultReady && uiState.isPreviewOpen) {
+            PdfPreviewDialog(
+                pdfFile = uiState.result.outputFile,
+                pageCount = uiState.result.pageCount,
+                onDismiss = onClosePreviewClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun IdleHomeContent(
+    error: CompressionUiError?,
+    isEntranceReady: Boolean,
+    reducedMotion: Boolean,
+    onPickPdfClick: () -> Unit,
+    onDismissError: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val skipEntrance = reducedMotion || LocalInspectionMode.current
 
     val pickerProgress = remember { Animatable(if (skipEntrance) 1f else 0f) }
@@ -120,40 +252,97 @@ fun HomeScreen(
         }
     }
 
-    Scaffold(
+    Box(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { HomeTopBar() },
-    ) { innerPadding ->
-        Box(
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.Center,
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            if (error != null) {
+                ErrorBannerCard(
+                    error = error,
+                    onDismiss = onDismissError,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            DocumentPickerSurface(
+                onClick = onPickPdfClick,
+                entranceProgress = pickerProgress.value,
+                crownSettleProgress = crownSettleProgress.value,
+                reducedMotion = reducedMotion,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            HomeFeatureCardRow(
+                modifier = Modifier.graphicsLayer {
+                    val progress = infoProgress.value
+                    alpha = progress
+                    translationY = (1f - progress) * 12.dp.toPx()
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ValidatingContent(
+    displayName: String?,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = PdfKnightPickerShape,
+                color = SoftIvory,
+                shadowElevation = 2.dp,
             ) {
-                DocumentPickerSurface(
-                    onClick = onPickPdfClick,
-                    entranceProgress = pickerProgress.value,
-                    crownSettleProgress = crownSettleProgress.value,
-                    reducedMotion = reducedMotion,
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                HomeFeatureCardRow(
-                    modifier = Modifier.graphicsLayer {
-                        val progress = infoProgress.value
-                        alpha = progress
-                        translationY = (1f - progress) * 12.dp.toPx()
-                    },
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(36.dp),
+                        color = RoyalRose,
+                        strokeWidth = 3.dp,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(R.string.status_validating_pdf),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = DeepCharcoal,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (!displayName.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WarmSlate,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
         }
     }
@@ -654,10 +843,93 @@ private fun OfflineShieldGlyph(
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun HomeScreenPreview() {
+private fun HomeScreenPreviewShell(uiState: CompressionUiState) {
     PdfKnightTheme {
-        HomeScreen(onPickPdfClick = {})
+        HomeScreen(
+            uiState = uiState,
+            snackbarHostState = remember { SnackbarHostState() },
+            onPickPdfClick = {},
+            onPresetSelected = {},
+            onCustomModeSelected = {},
+            onCustomInputChanged = {},
+            onCustomUnitChanged = {},
+            onToggleAdvancedOptions = {},
+            onGrayscaleChanged = {},
+            onStartCompressionClick = {},
+            onCancelCompressionClick = {},
+            onOpenPreviewClick = {},
+            onClosePreviewClick = {},
+            onSavePdfClick = {},
+            onSharePdfClick = {},
+            onAdjustSettingsClick = {},
+            onCompressAnotherClick = {},
+            onDismissError = {},
+        )
     }
+}
+
+@Preview(name = "Home Idle", showBackground = true)
+@Composable
+private fun HomeIdlePreview() {
+    HomeScreenPreviewShell(uiState = CompressionUiState.Idle())
+}
+
+@Preview(name = "Home File Selected", showBackground = true)
+@Composable
+private fun HomeFileSelectedPreview() {
+    HomeScreenPreviewShell(
+        uiState = CompressionUiState.FileSelected(
+            sourceFile = File("Lamaran Kerja Yulti.pdf"),
+            documentInfo = PdfDocumentInfo(
+                displayName = "Lamaran Kerja Yulti.pdf",
+                sizeBytes = 2_450_000L,
+                pageCount = 6,
+            ),
+            selectedPresetKb = 500,
+            resolvedTargetBytes = 500_000L,
+        ),
+    )
+}
+
+@Preview(name = "Home Compressing", showBackground = true)
+@Composable
+private fun HomeCompressingPreview() {
+    HomeScreenPreviewShell(
+        uiState = CompressionUiState.Compressing(
+            sourceFile = File("Lamaran Kerja Yulti.pdf"),
+            documentInfo = PdfDocumentInfo(
+                displayName = "Lamaran Kerja Yulti.pdf",
+                sizeBytes = 2_450_000L,
+                pageCount = 6,
+            ),
+            targetBytes = 500_000L,
+            grayscaleEnabled = false,
+            stage = CompressionStage.STAGE_1_SMART_OPTIMIZATION,
+        ),
+    )
+}
+
+@Preview(name = "Home Result Ready", showBackground = true)
+@Composable
+private fun HomeResultReadyPreview() {
+    HomeScreenPreviewShell(
+        uiState = CompressionUiState.ResultReady(
+            sourceFile = File("Lamaran Kerja Yulti.pdf"),
+            documentInfo = PdfDocumentInfo(
+                displayName = "Lamaran Kerja Yulti.pdf",
+                sizeBytes = 2_450_000L,
+                pageCount = 6,
+            ),
+            targetBytes = 500_000L,
+            grayscaleEnabled = false,
+            result = CompressionResult(
+                outputFile = File("Lamaran Kerja Yulti_compressed.pdf"),
+                originalBytes = 2_450_000L,
+                compressedBytes = 468_000L,
+                pageCount = 6,
+                status = CompressionStatus.TEXT_PRESERVED,
+            ),
+        ),
+    )
 }
