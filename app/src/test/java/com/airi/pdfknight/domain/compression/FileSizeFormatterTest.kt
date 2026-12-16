@@ -29,4 +29,17 @@ class FileSizeFormatterTest {
         assertEquals(99, FileSizeFormatter.calculateSavingsPercent(10_000L, 100L))
         assertEquals(100, FileSizeFormatter.calculateSavingsPercent(1_000L, 0L))
     }
+
+    @Test
+    fun calculateCompressedRatio_handlesBoundariesAndClampsCorrectly() {
+        assertEquals(1f, FileSizeFormatter.calculateCompressedRatio(0L, 100L), 0.0001f)
+        assertEquals(1f, FileSizeFormatter.calculateCompressedRatio(-50L, 10L), 0.0001f)
+        assertEquals(1f, FileSizeFormatter.calculateCompressedRatio(0L, 0L), 0.0001f)
+        assertEquals(1f, FileSizeFormatter.calculateCompressedRatio(1_000L, 1_000L), 0.0001f)
+        assertEquals(1f, FileSizeFormatter.calculateCompressedRatio(1_000L, 1_500L), 0.0001f)
+        assertEquals(0.5f, FileSizeFormatter.calculateCompressedRatio(1_000L, 500L), 0.0001f)
+        assertEquals(0.01f, FileSizeFormatter.calculateCompressedRatio(10_000L, 100L), 0.0001f)
+        assertEquals(0f, FileSizeFormatter.calculateCompressedRatio(1_000L, 0L), 0.0001f)
+        assertEquals(0f, FileSizeFormatter.calculateCompressedRatio(1_000L, -10L), 0.0001f)
+    }
 }

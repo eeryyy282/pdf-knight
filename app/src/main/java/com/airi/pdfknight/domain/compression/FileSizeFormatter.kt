@@ -39,4 +39,10 @@ object FileSizeFormatter {
         val percent = ((saved.toDouble() / originalBytes.toDouble()) * 100.0).roundToInt()
         return percent.coerceIn(0, 100)
     }
+
+    fun calculateCompressedRatio(originalBytes: Long, compressedBytes: Long): Float {
+        if (originalBytes <= 0L || compressedBytes >= originalBytes) return 1f
+        if (compressedBytes <= 0L) return 0f
+        return (compressedBytes.toFloat() / originalBytes.toFloat()).coerceIn(0f, 1f)
+    }
 }

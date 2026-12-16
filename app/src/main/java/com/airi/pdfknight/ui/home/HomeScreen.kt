@@ -1066,3 +1066,28 @@ private fun HomeResultReadyPreview() {
         ),
     )
 }
+
+@Preview(name = "Home Result Best Effort", showBackground = true)
+@Composable
+private fun HomeResultBestEffortPreview() {
+    HomeScreenPreviewShell(
+        uiState = CompressionUiState.ResultReady(
+            sourceFile = File("Lamaran Kerja Yulti.pdf"),
+            documentInfo = PdfDocumentInfo(
+                displayName = "Lamaran Kerja Yulti.pdf",
+                sizeBytes = 2_450_000L,
+                pageCount = 6,
+            ),
+            targetBytes = 200_000L,
+            grayscaleEnabled = false,
+            hasSavedResult = false,
+            result = CompressionResult(
+                outputFile = File("Lamaran Kerja Yulti_compressed.pdf"),
+                originalBytes = 2_450_000L,
+                compressedBytes = 312_000L,
+                pageCount = 6,
+                status = CompressionStatus.BEST_EFFORT_OVER_TARGET,
+            ),
+        ),
+    )
+}

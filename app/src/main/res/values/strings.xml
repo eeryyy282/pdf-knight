@@ -101,4 +101,14 @@
     <string name="cd_backspace">Hapus angka</string>
     <string name="cd_clear_all">Hapus semua angka</string>
     <string name="cd_edit_custom_size">Buka papan angka ukuran khusus</string>
+    <string name="stage_step_1_label">Tahap 1 · Optimasi Cerdas</string>
+    <string name="stage_step_2_label">Tahap 2 · Penyesuaian Ketat</string>
+    <string name="result_title_best_effort">Hasil terkecil tercapai</string>
+    <string name="badge_result_saved">Sudah tersimpan</string>
+    <string name="btn_save_pdf_again">Simpan Salinan PDF</string>
+    <string name="btn_preview_short">Pratinjau</string>
+    <string name="label_comparison_bar_caption">Perbandingan ukuran berkas</string>
+    <string name="label_next_actions_section">Langkah selanjutnya</string>
+    <string name="desc_adjust_target_action">Kompres ulang berkas ini dengan target lain</string>
+    <string name="desc_compress_another_action">Kembali dan pilih berkas PDF baru</string>
 </resources>
