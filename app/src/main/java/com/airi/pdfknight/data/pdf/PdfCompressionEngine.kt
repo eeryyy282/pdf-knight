@@ -10,11 +10,14 @@ import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import com.airi.pdfknight.domain.compression.BestEffortCandidateSource
 import com.airi.pdfknight.domain.compression.BinarySearchOutcome
 import com.airi.pdfknight.domain.compression.CandidateEvaluation
 import com.airi.pdfknight.domain.compression.CompressionBinarySearch
+import com.airi.pdfknight.domain.compression.CompressionOutcomePolicy
 import com.airi.pdfknight.domain.compression.CompressionProfiles
 import com.airi.pdfknight.domain.compression.Stage1Profile
+import com.airi.pdfknight.domain.compression.Stage2Profile
 import com.airi.pdfknight.domain.compression.TargetSizePolicy
 import com.airi.pdfknight.domain.model.CompressionProgress
 import com.airi.pdfknight.domain.model.CompressionRequest
@@ -58,15 +61,52 @@ interface PdfCompressionEngine {
     ): CompressionResult
 }
 
+internal fun interface Stage2TrialEncoder {
+    suspend fun encode(
+        outputFile: File,
+        profile: Stage2Profile,
+        grayscale: Boolean,
+        onProgress: (CompressionProgress) -> Unit,
+    )
+}
+
+internal interface CompressionTrialRunner {
+    suspend fun encodeStage1Trial(
+        sourceFile: File,
+        outputFile: File,
+        profile: Stage1Profile,
+        grayscale: Boolean,
+        pageCount: Int,
+        onProgress: (CompressionProgress) -> Unit,
+    )
+
+    suspend fun <T> withStage2Context(
+        sourceFile: File,
+        block: suspend (Stage2TrialEncoder) -> T,
+    ): T
+}
+
 /**
- * Two-stage offline compression engine:
- * - Stage 1 preserves selectable text while stripping metadata and re-encoding embedded images.
- * - Stage 2 rasterizes pages via [PdfRenderer] when Stage 1 cannot satisfy the byte limit.
+ * Two-stage offline compression engine with strict readability floors:
+ * - Stage 1 preserves selectable text while stripping metadata and re-encoding embedded images
+ *   within safe quality and resolution floors.
+ * - Stage 2 rasterizes pages via [PdfRenderer] within legible document DPI/quality floors when
+ *   Stage 1 cannot satisfy the byte limit without sacrificing embedded image readability.
  */
-class HybridPdfCompressionEngine(
+class HybridPdfCompressionEngine internal constructor(
     private val cacheManager: PdfCacheManager,
-    private val inspector: PdfInspector = PdfBoxPdfInspector(),
+    private val inspector: PdfInspector,
+    private val trialRunner: CompressionTrialRunner,
 ) : PdfCompressionEngine {
+
+    constructor(
+        cacheManager: PdfCacheManager,
+        inspector: PdfInspector = PdfBoxPdfInspector(),
+    ) : this(
+        cacheManager = cacheManager,
+        inspector = inspector,
+        trialRunner = AndroidCompressionTrialRunner(),
+    )
 
     override suspend fun compress(
         request: CompressionRequest,
@@ -167,13 +207,27 @@ class HybridPdfCompressionEngine(
                 )
             }
 
-            // Unreachable target: keep whichever readable result is smaller.
-            val keepStage1 = stage1Outcome.sizeBytes <= stage2Outcome.sizeBytes
-            val winningTrial = if (keepStage1) stage1Outcome.artifact else stage2Outcome.artifact
-            val losingTrial = if (keepStage1) stage2Outcome.artifact else stage1Outcome.artifact
-            cacheManager.deleteQuietly(losingTrial)
-
-            val finalOutput = promoteTrialToFinalOutput(winningTrial, prefix = "best_effort")
+            val finalOutput = when (
+                CompressionOutcomePolicy.selectBestEffortSource(
+                    originalBytes = originalBytes,
+                    stage1Bytes = stage1Outcome.sizeBytes,
+                    stage2Bytes = stage2Outcome.sizeBytes,
+                )
+            ) {
+                BestEffortCandidateSource.STAGE_1 -> {
+                    cacheManager.deleteQuietly(stage2Outcome.artifact)
+                    promoteTrialToFinalOutput(stage1Outcome.artifact, prefix = "best_effort")
+                }
+                BestEffortCandidateSource.STAGE_2 -> {
+                    cacheManager.deleteQuietly(stage1Outcome.artifact)
+                    promoteTrialToFinalOutput(stage2Outcome.artifact, prefix = "best_effort")
+                }
+                BestEffortCandidateSource.ORIGINAL -> {
+                    cacheManager.deleteQuietly(stage1Outcome.artifact)
+                    cacheManager.deleteQuietly(stage2Outcome.artifact)
+                    promoteCopyToFinalOutput(request.sourceFile, prefix = "best_effort")
+                }
+            }
             return@withContext CompressionResult(
                 outputFile = finalOutput,
                 originalBytes = originalBytes,
@@ -204,12 +258,12 @@ class HybridPdfCompressionEngine(
         onProgress: (CompressionProgress) -> Unit,
     ): BinarySearchOutcome<File> =
         CompressionBinarySearch.findBestCandidate(
-            profiles = CompressionProfiles.stage1Profiles,
+            profiles = CompressionProfiles.stage1Profiles(grayscale = grayscale),
             targetBytes = targetBytes,
             evaluate = { profile, attemptIndex ->
                 val trialFile = cacheManager.createTempPdfFile(jobDir, "stage1_$attemptIndex")
                 try {
-                    encodeStage1Trial(
+                    trialRunner.encodeStage1Trial(
                         sourceFile = sourceFile,
                         outputFile = trialFile,
                         profile = profile,
@@ -226,7 +280,72 @@ class HybridPdfCompressionEngine(
             onDiscard = { file -> cacheManager.deleteQuietly(file) },
         )
 
-    private suspend fun encodeStage1Trial(
+    private suspend fun runStage2RasterFallback(
+        sourceFile: File,
+        targetBytes: Long,
+        grayscale: Boolean,
+        jobDir: File,
+        onProgress: (CompressionProgress) -> Unit,
+    ): BinarySearchOutcome<File> =
+        trialRunner.withStage2Context(sourceFile) { encoder ->
+            CompressionBinarySearch.findBestCandidate(
+                profiles = CompressionProfiles.stage2Profiles(grayscale = grayscale),
+                targetBytes = targetBytes,
+                evaluate = { profile, attemptIndex ->
+                    val trialFile = cacheManager.createTempPdfFile(jobDir, "stage2_$attemptIndex")
+                    try {
+                        encoder.encode(
+                            outputFile = trialFile,
+                            profile = profile,
+                            grayscale = grayscale,
+                            onProgress = onProgress,
+                        )
+                        CandidateEvaluation(artifact = trialFile, sizeBytes = trialFile.length())
+                    } catch (t: Throwable) {
+                        cacheManager.deleteQuietly(trialFile)
+                        throw t
+                    }
+                },
+                onDiscard = { file -> cacheManager.deleteQuietly(file) },
+            )
+        }
+
+    private fun promoteTrialToFinalOutput(trialFile: File, prefix: String): File {
+        val finalFile = cacheManager.createFinalOutputFile(prefix)
+        return try {
+            if (!trialFile.renameTo(finalFile)) {
+                trialFile.copyTo(finalFile, overwrite = true)
+                cacheManager.deleteQuietly(trialFile)
+            }
+            finalFile
+        } catch (t: Throwable) {
+            cacheManager.deleteQuietly(finalFile)
+            throw t
+        }
+    }
+
+    private fun promoteCopyToFinalOutput(
+        sourceFile: File,
+        prefix: String = "passthrough",
+    ): File {
+        val finalFile = cacheManager.createFinalOutputFile(prefix)
+        return try {
+            sourceFile.copyTo(finalFile, overwrite = true)
+            finalFile
+        } catch (t: Throwable) {
+            cacheManager.deleteQuietly(finalFile)
+            throw t
+        }
+    }
+
+    private companion object {
+        private const val TAG = "HybridPdfEngine"
+    }
+}
+
+private class AndroidCompressionTrialRunner : CompressionTrialRunner {
+
+    override suspend fun encodeStage1Trial(
         sourceFile: File,
         outputFile: File,
         profile: Stage1Profile,
@@ -271,6 +390,30 @@ class HybridPdfCompressionEngine(
             document.save(outputFile)
         }
     }
+
+    override suspend fun <T> withStage2Context(
+        sourceFile: File,
+        block: suspend (Stage2TrialEncoder) -> T,
+    ): T =
+        ParcelFileDescriptor.open(sourceFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                if (renderer.pageCount < 1) {
+                    throw InvalidPdfException("PDF document has no renderable pages.")
+                }
+
+                val encoder = Stage2TrialEncoder { outputFile, profile, grayscale, onProgress ->
+                    encodeStage2Trial(
+                        renderer = renderer,
+                        outputFile = outputFile,
+                        dpi = CompressionProfiles.effectiveStage2Dpi(profile, grayscale),
+                        jpegQuality = CompressionProfiles.effectiveStage2JpegQuality(profile, grayscale),
+                        grayscale = grayscale,
+                        onProgress = onProgress,
+                    )
+                }
+                block(encoder)
+            }
+        }
 
     private suspend fun optimizeResources(
         document: PDDocument,
@@ -345,10 +488,18 @@ class HybridPdfCompressionEngine(
                 return null
             }
 
-            val targetWidth = (sourceBitmap.width * profile.imageScale).roundToInt().coerceAtLeast(1)
-            val targetHeight = (sourceBitmap.height * profile.imageScale).roundToInt().coerceAtLeast(1)
+            val targetDimensions = CompressionProfiles.computeStage1TargetDimensions(
+                sourceWidth = sourceBitmap.width,
+                sourceHeight = sourceBitmap.height,
+                imageScale = profile.imageScale,
+            )
+            val targetQuality = CompressionProfiles.effectiveStage1JpegQuality(profile, grayscale)
 
-            outputBitmap = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+            outputBitmap = Bitmap.createBitmap(
+                targetDimensions.width,
+                targetDimensions.height,
+                Bitmap.Config.ARGB_8888,
+            )
             val canvas = Canvas(outputBitmap)
             // Flatten transparency onto white before JPEG compression so transparent logos do not turn black.
             canvas.drawColor(Color.WHITE)
@@ -357,17 +508,16 @@ class HybridPdfCompressionEngine(
             if (grayscale) {
                 paint.colorFilter = createGrayscaleColorFilter()
             }
-            val destRect = Rect(0, 0, targetWidth, targetHeight)
+            val destRect = Rect(0, 0, targetDimensions.width, targetDimensions.height)
             canvas.drawBitmap(sourceBitmap, null, destRect, paint)
 
             val jpegBytes = ByteArrayOutputStream().use { baos ->
-                outputBitmap.compress(Bitmap.CompressFormat.JPEG, profile.jpegQuality, baos)
+                outputBitmap.compress(Bitmap.CompressFormat.JPEG, targetQuality, baos)
                 baos.toByteArray()
             }
 
             val originalStreamBytes = imageXObject.cosObject.length
-            val isSmaller = originalStreamBytes > 0L && jpegBytes.size.toLong() < originalStreamBytes
-            if (!grayscale && !isSmaller) {
+            if (!CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes, jpegBytes.size)) {
                 return null
             }
 
@@ -382,44 +532,6 @@ class HybridPdfCompressionEngine(
             sourceBitmap?.recycle()
         }
     }
-
-    private suspend fun runStage2RasterFallback(
-        sourceFile: File,
-        targetBytes: Long,
-        grayscale: Boolean,
-        jobDir: File,
-        onProgress: (CompressionProgress) -> Unit,
-    ): BinarySearchOutcome<File> =
-        ParcelFileDescriptor.open(sourceFile, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-            PdfRenderer(pfd).use { renderer ->
-                if (renderer.pageCount < 1) {
-                    throw InvalidPdfException("PDF document has no renderable pages.")
-                }
-
-                CompressionBinarySearch.findBestCandidate(
-                    profiles = CompressionProfiles.stage2Profiles,
-                    targetBytes = targetBytes,
-                    evaluate = { profile, attemptIndex ->
-                        val trialFile = cacheManager.createTempPdfFile(jobDir, "stage2_$attemptIndex")
-                        try {
-                            encodeStage2Trial(
-                                renderer = renderer,
-                                outputFile = trialFile,
-                                dpi = profile.dpi,
-                                jpegQuality = profile.jpegQuality,
-                                grayscale = grayscale,
-                                onProgress = onProgress,
-                            )
-                            CandidateEvaluation(artifact = trialFile, sizeBytes = trialFile.length())
-                        } catch (t: Throwable) {
-                            cacheManager.deleteQuietly(trialFile)
-                            throw t
-                        }
-                    },
-                    onDiscard = { file -> cacheManager.deleteQuietly(file) },
-                )
-            }
-        }
 
     private suspend fun encodeStage2Trial(
         renderer: PdfRenderer,
@@ -522,36 +634,10 @@ class HybridPdfCompressionEngine(
         }
     }
 
-    private fun promoteTrialToFinalOutput(trialFile: File, prefix: String): File {
-        val finalFile = cacheManager.createFinalOutputFile(prefix)
-        return try {
-            if (!trialFile.renameTo(finalFile)) {
-                trialFile.copyTo(finalFile, overwrite = true)
-                cacheManager.deleteQuietly(trialFile)
-            }
-            finalFile
-        } catch (t: Throwable) {
-            cacheManager.deleteQuietly(finalFile)
-            throw t
-        }
-    }
-
-    private fun promoteCopyToFinalOutput(sourceFile: File): File {
-        val finalFile = cacheManager.createFinalOutputFile("passthrough")
-        return try {
-            sourceFile.copyTo(finalFile, overwrite = true)
-            finalFile
-        } catch (t: Throwable) {
-            cacheManager.deleteQuietly(finalFile)
-            throw t
-        }
-    }
-
     private fun createGrayscaleColorFilter(): ColorMatrixColorFilter =
         ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
 
     private companion object {
-        private const val TAG = "HybridPdfEngine"
         private const val POINTS_PER_INCH = 72f
         private const val MAX_RASTER_DIMENSION_PX = 2480
     }

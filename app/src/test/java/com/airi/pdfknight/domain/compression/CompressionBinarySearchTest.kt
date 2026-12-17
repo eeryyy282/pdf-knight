@@ -227,18 +227,146 @@ class CompressionBinarySearchTest {
 
     @Test
     fun compressionProfiles_enforceMonotonicBoundsAndReadabilityFloor() {
-        val stage1 = CompressionProfiles.stage1Profiles
-        assertTrue(stage1.size in 10..12)
-        assertEquals(1.0f, stage1.first().imageScale)
-        assertEquals(88, stage1.first().jpegQuality)
-        assertEquals(0.35f, stage1.last().imageScale)
-        assertEquals(30, stage1.last().jpegQuality)
+        val stage1Color = CompressionProfiles.stage1Profiles(grayscale = false)
+        assertTrue(stage1Color.size in 8..12)
+        assertEquals(1.0f, stage1Color.first().imageScale)
+        assertEquals(88, stage1Color.first().jpegQuality)
+        assertTrue(stage1Color.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY })
+        assertEquals(CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY, stage1Color.last().jpegQuality)
+        assertTrue(
+            stage1Color.zipWithNext { higher, lower ->
+                higher.imageScale >= lower.imageScale && higher.jpegQuality >= lower.jpegQuality
+            }.all { it },
+        )
 
-        val stage2 = CompressionProfiles.stage2Profiles
-        assertTrue(stage2.isNotEmpty())
-        assertTrue(stage2.all { it.dpi >= CompressionProfiles.MIN_STAGE2_DPI })
-        assertTrue(stage2.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE2_JPEG_QUALITY })
-        assertEquals(CompressionProfiles.MIN_STAGE2_DPI, stage2.last().dpi)
-        assertEquals(CompressionProfiles.MIN_STAGE2_JPEG_QUALITY, stage2.last().jpegQuality)
+        val stage1Gray = CompressionProfiles.stage1Profiles(grayscale = true)
+        assertTrue(stage1Gray.size in 8..12)
+        assertTrue(stage1Gray.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE1_GRAYSCALE_JPEG_QUALITY })
+        assertEquals(CompressionProfiles.MIN_STAGE1_GRAYSCALE_JPEG_QUALITY, stage1Gray.last().jpegQuality)
+
+        val stage2Color = CompressionProfiles.stage2Profiles(grayscale = false)
+        assertTrue(stage2Color.isNotEmpty())
+        assertTrue(stage2Color.all { it.dpi >= CompressionProfiles.MIN_STAGE2_COLOR_DPI })
+        assertTrue(stage2Color.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE2_COLOR_JPEG_QUALITY })
+        assertEquals(CompressionProfiles.MIN_STAGE2_COLOR_DPI, stage2Color.last().dpi)
+        assertEquals(CompressionProfiles.MIN_STAGE2_COLOR_JPEG_QUALITY, stage2Color.last().jpegQuality)
+        assertTrue(
+            stage2Color.zipWithNext { higher, lower ->
+                higher.dpi >= lower.dpi && higher.jpegQuality >= lower.jpegQuality
+            }.all { it },
+        )
+
+        val stage2Gray = CompressionProfiles.stage2Profiles(grayscale = true)
+        assertTrue(stage2Gray.isNotEmpty())
+        assertTrue(stage2Gray.all { it.dpi >= CompressionProfiles.MIN_STAGE2_GRAYSCALE_DPI })
+        assertTrue(stage2Gray.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE2_GRAYSCALE_JPEG_QUALITY })
+        assertEquals(CompressionProfiles.MIN_STAGE2_GRAYSCALE_DPI, stage2Gray.last().dpi)
+        assertEquals(CompressionProfiles.MIN_STAGE2_GRAYSCALE_JPEG_QUALITY, stage2Gray.last().jpegQuality)
+
+        // Floor clamp helpers guard against any sub-floor profile parameters.
+        assertEquals(
+            CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY,
+            CompressionProfiles.effectiveStage1JpegQuality(Stage1Profile(0.5f, 30), grayscale = false),
+        )
+        assertEquals(
+            CompressionProfiles.MIN_STAGE1_GRAYSCALE_JPEG_QUALITY,
+            CompressionProfiles.effectiveStage1JpegQuality(Stage1Profile(0.5f, 30), grayscale = true),
+        )
+        assertEquals(
+            CompressionProfiles.MIN_STAGE2_COLOR_DPI,
+            CompressionProfiles.effectiveStage2Dpi(Stage2Profile(72, 25), grayscale = false),
+        )
+        assertEquals(
+            CompressionProfiles.MIN_STAGE2_COLOR_JPEG_QUALITY,
+            CompressionProfiles.effectiveStage2JpegQuality(Stage2Profile(72, 25), grayscale = false),
+        )
+        assertEquals(
+            CompressionProfiles.MIN_STAGE2_GRAYSCALE_DPI,
+            CompressionProfiles.effectiveStage2Dpi(Stage2Profile(72, 25), grayscale = true),
+        )
+        assertEquals(
+            CompressionProfiles.MIN_STAGE2_GRAYSCALE_JPEG_QUALITY,
+            CompressionProfiles.effectiveStage2JpegQuality(Stage2Profile(72, 25), grayscale = true),
+        )
+    }
+
+    @Test
+    fun stage1ImageSizingAndStreamGuards_enforceLongEdgeFloorNeverUpscaleAndNeverBloat() {
+        // 300 DPI A4 scan scaled by 0.35f would drop to ~1228px without floor; floor clamps to 1240px.
+        val largeScanDims = CompressionProfiles.computeStage1TargetDimensions(
+            sourceWidth = 2480,
+            sourceHeight = 3508,
+            imageScale = 0.35f,
+        )
+        assertEquals(1240, maxOf(largeScanDims.width, largeScanDims.height))
+        assertTrue(largeScanDims.width in 876..878)
+
+        // 150 DPI A4 scan (1240x1754) scaled aggressively must not drop below 1240px on long edge.
+        val mediumScanDims = CompressionProfiles.computeStage1TargetDimensions(
+            sourceWidth = 1240,
+            sourceHeight = 1754,
+            imageScale = 0.35f,
+        )
+        assertEquals(1240, maxOf(mediumScanDims.width, mediumScanDims.height))
+        assertEquals(877, mediumScanDims.width)
+
+        // Smaller embedded images (e.g. 900x1200 or 200x120 logo) must neither downscale nor upscale.
+        val smallDocDims = CompressionProfiles.computeStage1TargetDimensions(
+            sourceWidth = 900,
+            sourceHeight = 1200,
+            imageScale = 0.35f,
+        )
+        assertEquals(900, smallDocDims.width)
+        assertEquals(1200, smallDocDims.height)
+
+        val smallLogoDims = CompressionProfiles.computeStage1TargetDimensions(
+            sourceWidth = 200,
+            sourceHeight = 120,
+            imageScale = 0.50f,
+        )
+        assertEquals(200, smallLogoDims.width)
+        assertEquals(120, smallLogoDims.height)
+
+        // Stream replacement guard: only replace strictly smaller recompressed streams.
+        assertFalse(CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes = 50_000L, recompressedBytes = 50_000))
+        assertFalse(CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes = 50_000L, recompressedBytes = 54_000))
+        assertFalse(CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes = 0L, recompressedBytes = 10_000))
+        assertTrue(CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes = 50_000L, recompressedBytes = 49_999))
+    }
+
+    @Test
+    fun compressionOutcomePolicy_prefersStage1WithinThreePercentAndNeverExceedsOriginal() {
+        assertEquals(
+            BestEffortCandidateSource.STAGE_1,
+            CompressionOutcomePolicy.selectBestEffortSource(
+                originalBytes = 1_000_000L,
+                stage1Bytes = 412_000L, // Exactly +3% over 400_000L
+                stage2Bytes = 400_000L,
+            ),
+        )
+        assertEquals(
+            BestEffortCandidateSource.STAGE_2,
+            CompressionOutcomePolicy.selectBestEffortSource(
+                originalBytes = 1_000_000L,
+                stage1Bytes = 412_001L, // Just over +3% margin
+                stage2Bytes = 400_000L,
+            ),
+        )
+        assertEquals(
+            BestEffortCandidateSource.STAGE_2,
+            CompressionOutcomePolicy.selectBestEffortSource(
+                originalBytes = 405_000L,
+                stage1Bytes = 410_000L, // Larger than original
+                stage2Bytes = 400_000L,
+            ),
+        )
+        assertEquals(
+            BestEffortCandidateSource.ORIGINAL,
+            CompressionOutcomePolicy.selectBestEffortSource(
+                originalBytes = 380_000L,
+                stage1Bytes = 410_000L,
+                stage2Bytes = 400_000L,
+            ),
+        )
     }
 }

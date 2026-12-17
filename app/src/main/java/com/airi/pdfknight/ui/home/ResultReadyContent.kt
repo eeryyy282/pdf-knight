@@ -148,7 +148,7 @@ internal fun ResultReadyContent(
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Surface(
@@ -324,7 +324,7 @@ internal fun ResultReadyContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
             NextActionsSectionCard(
                 reducedMotion = reducedMotion,
@@ -634,14 +634,14 @@ private fun NextActionsSectionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
                 text = stringResource(R.string.label_next_actions_section),
                 style = MaterialTheme.typography.labelMedium,
                 color = WarmSlate,
-                modifier = Modifier.padding(horizontal = 10.dp),
+                modifier = Modifier.padding(start = 10.dp, top = 2.dp, end = 10.dp, bottom = 6.dp),
             )
 
             NextActionRow(
@@ -713,7 +713,7 @@ private fun NextActionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
