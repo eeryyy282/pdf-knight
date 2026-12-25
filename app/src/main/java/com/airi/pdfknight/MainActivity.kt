@@ -30,7 +30,6 @@ import com.airi.pdfknight.data.pdf.HybridPdfCompressionEngine
 import com.airi.pdfknight.data.pdf.PdfBoxPdfInspector
 import com.airi.pdfknight.data.pdf.PdfCacheManager
 import com.airi.pdfknight.data.pdf.PdfFileStore
-import com.airi.pdfknight.data.pdf.ShareCompletionBus
 import com.airi.pdfknight.ui.home.CompressionUiEvent
 import com.airi.pdfknight.ui.home.CompressionUiState
 import com.airi.pdfknight.ui.home.CompressionViewModel
@@ -113,12 +112,6 @@ class MainActivity : ComponentActivity() {
                             getString(event.error.toMessageRes())
                     }
                     snackbarHostState.showSnackbar(message)
-                }
-            }
-
-            LaunchedEffect(viewModel) {
-                ShareCompletionBus.events.collect {
-                    viewModel.onResultShared()
                 }
             }
 

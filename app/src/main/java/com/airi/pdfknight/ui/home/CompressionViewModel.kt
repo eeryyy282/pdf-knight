@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.airi.pdfknight.data.pdf.PdfCompressionEngine
 import com.airi.pdfknight.data.pdf.PdfFileStore
 import com.airi.pdfknight.data.pdf.PdfInspector
+import com.airi.pdfknight.data.pdf.ShareCompletionBus
 import com.airi.pdfknight.domain.compression.TargetSizePolicy
 import com.airi.pdfknight.domain.model.CompressionRequest
 import com.airi.pdfknight.domain.model.CompressionResult
@@ -21,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -132,6 +134,7 @@ class CompressionViewModel(
     private val inspector: PdfInspector,
     private val compressionEngine: PdfCompressionEngine,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    shareEvents: Flow<String> = ShareCompletionBus.events,
     private val logWarning: (String) -> Unit = { message -> Log.w(TAG, message) },
 ) : ViewModel() {
 
@@ -148,6 +151,14 @@ class CompressionViewModel(
     private var activeSourceFile: File? = null
     private var activeOutputFile: File? = null
     private var lastFileSelectedState: CompressionUiState.FileSelected? = null
+
+    init {
+        viewModelScope.launch {
+            shareEvents.collect { sharedOutputName ->
+                onResultShared(sharedOutputName)
+            }
+        }
+    }
 
     fun onPdfPicked(uri: Uri) {
         cancelAllJobs()
@@ -447,10 +458,11 @@ class CompressionViewModel(
         _uiState.value = restored
     }
 
-    fun onResultShared() {
+    fun onResultShared(sharedOutputName: String? = null) {
         _uiState.update { state ->
             if (state is CompressionUiState.ResultReady &&
-                state.exportState == ResultExportState.UNSAVED
+                state.exportState == ResultExportState.UNSAVED &&
+                (sharedOutputName.isNullOrBlank() || state.result.outputFile.name == sharedOutputName)
             ) {
                 state.copy(exportState = ResultExportState.SHARED_ONLY)
             } else {
@@ -568,6 +580,7 @@ class CompressionViewModel(
             inspector: PdfInspector,
             compressionEngine: PdfCompressionEngine,
             ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+            shareEvents: Flow<String> = ShareCompletionBus.events,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -577,6 +590,7 @@ class CompressionViewModel(
                         inspector = inspector,
                         compressionEngine = compressionEngine,
                         ioDispatcher = ioDispatcher,
+                        shareEvents = shareEvents,
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

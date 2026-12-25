@@ -104,7 +104,10 @@ class AndroidPdfFileStore(
             clipData = ClipData.newRawUri(file.name, contentUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val callbackIntent = Intent(appContext, ShareTargetChosenReceiver::class.java)
+        val callbackIntent = Intent(appContext, ShareTargetChosenReceiver::class.java).putExtra(
+            ShareTargetChosenReceiver.EXTRA_SHARED_OUTPUT_NAME,
+            file.name,
+        )
         val pendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
         } else {

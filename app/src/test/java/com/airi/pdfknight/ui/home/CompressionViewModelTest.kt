@@ -8,6 +8,7 @@ import com.airi.pdfknight.data.pdf.ImportedPdfFile
 import com.airi.pdfknight.data.pdf.PdfCompressionEngine
 import com.airi.pdfknight.data.pdf.PdfFileStore
 import com.airi.pdfknight.data.pdf.PdfInspector
+import com.airi.pdfknight.data.pdf.ShareCompletionBus
 import com.airi.pdfknight.domain.model.CompressionProgress
 import com.airi.pdfknight.domain.model.CompressionRequest
 import com.airi.pdfknight.domain.model.CompressionResult
@@ -20,6 +21,13 @@ import com.airi.pdfknight.domain.model.TargetSizeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -565,15 +573,120 @@ class CompressionViewModelTest {
             assertEquals(1_500_000L, state.resolvedTargetBytes)
         }
 
+    @Test
+    fun shareEventsChannel_buffersEmissionBeforeCollectorAttachesAndMarksMatchingResultShared() =
+        runTest(testDispatcher) {
+            val sourceFile = tempFolder.newFile("buffered_share_src.pdf")
+            val outputFile = tempFolder.newFile("buffered_share_out.pdf")
+            val fileStore = FakePdfFileStore(ImportedPdfFile(sourceFile, "Laporan.pdf"))
+            val inspector = FakePdfInspector(
+                PdfDocumentInfo(displayName = "Laporan.pdf", sizeBytes = 1_600_000L, pageCount = 3),
+            )
+            val engine = FakeCompressionEngine(
+                result = CompressionResult(
+                    outputFile = outputFile,
+                    originalBytes = 1_600_000L,
+                    compressedBytes = 410_000L,
+                    pageCount = 3,
+                    status = CompressionStatus.TEXT_PRESERVED,
+                ),
+            )
+            val shareChannel = Channel<String>(capacity = Channel.CONFLATED)
+            val attachCollector = CompletableDeferred<Unit>()
+            val shareEvents = flow {
+                attachCollector.await()
+                emitAll(shareChannel.receiveAsFlow())
+            }
+            try {
+                val viewModel = createViewModel(
+                    fileStore = fileStore,
+                    inspector = inspector,
+                    engine = engine,
+                    shareEvents = shareEvents,
+                )
+
+                viewModel.onPdfPicked(createTestUri())
+                advanceUntilIdle()
+                viewModel.onStartCompression()
+                advanceUntilIdle()
+
+                var resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+                assertEquals(ResultExportState.UNSAVED, resultState.exportState)
+
+                assertTrue(shareChannel.trySend(outputFile.name).isSuccess)
+                attachCollector.complete(Unit)
+                advanceUntilIdle()
+
+                resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+                assertEquals(ResultExportState.SHARED_ONLY, resultState.exportState)
+                assertFalse(resultState.hasSavedResult)
+            } finally {
+                shareChannel.close()
+            }
+        }
+
+    @Test
+    fun shareEvents_ignoresStaleOutputNameFromPreviousCompression() =
+        runTest(testDispatcher) {
+            val sourceFile = tempFolder.newFile("stale_share_src.pdf")
+            val outputFile = tempFolder.newFile("new_output.pdf")
+            val fileStore = FakePdfFileStore(ImportedPdfFile(sourceFile, "Baru.pdf"))
+            val inspector = FakePdfInspector(
+                PdfDocumentInfo(displayName = "Baru.pdf", sizeBytes = 1_600_000L, pageCount = 2),
+            )
+            val engine = FakeCompressionEngine(
+                result = CompressionResult(
+                    outputFile = outputFile,
+                    originalBytes = 1_600_000L,
+                    compressedBytes = 390_000L,
+                    pageCount = 2,
+                    status = CompressionStatus.TEXT_PRESERVED,
+                ),
+            )
+            val shareChannel = Channel<String>(capacity = Channel.CONFLATED)
+            try {
+                val viewModel = createViewModel(
+                    fileStore = fileStore,
+                    inspector = inspector,
+                    engine = engine,
+                    shareEvents = shareChannel.receiveAsFlow(),
+                )
+
+                viewModel.onPdfPicked(createTestUri())
+                advanceUntilIdle()
+                viewModel.onStartCompression()
+                advanceUntilIdle()
+
+                assertTrue(shareChannel.trySend("old_output.pdf").isSuccess)
+                advanceUntilIdle()
+
+                val resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+                assertEquals(ResultExportState.UNSAVED, resultState.exportState)
+                assertFalse(resultState.hasSavedResult)
+            } finally {
+                shareChannel.close()
+            }
+        }
+
+    @Test
+    fun shareCompletionBus_retainsLatestEventWhenNoCollectorIsAttached() =
+        runTest(testDispatcher) {
+            ShareCompletionBus.notifyShareTargetChosen("buffered.pdf")
+            val received = ShareCompletionBus.events.first()
+            assertEquals("buffered.pdf", received)
+        }
+
     private fun createViewModel(
         fileStore: PdfFileStore,
         inspector: PdfInspector,
         engine: PdfCompressionEngine,
+        shareEvents: Flow<String> = emptyFlow(),
     ): CompressionViewModel = CompressionViewModel(
         fileStore = fileStore,
         inspector = inspector,
         compressionEngine = engine,
         ioDispatcher = testDispatcher,
+        shareEvents = shareEvents,
         logWarning = {},
     )
 

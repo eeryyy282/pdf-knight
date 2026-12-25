@@ -3,19 +3,20 @@ package com.airi.pdfknight.data.pdf
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
- * In-process event bus triggered when the user picks a target app from the Android Share Sheet.
+ * In-process conflated event bus triggered when the user picks a target app from the Android Share
+ * Sheet, retaining the latest output filename token across transient lifecycle gaps.
  */
 object ShareCompletionBus {
-    private val _events = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val events: SharedFlow<Unit> = _events.asSharedFlow()
+    private val _events = Channel<String>(capacity = Channel.CONFLATED)
+    val events: Flow<String> = _events.receiveAsFlow()
 
-    fun notifyShareTargetChosen() {
-        _events.tryEmit(Unit)
+    fun notifyShareTargetChosen(sharedOutputName: String) {
+        _events.trySend(sharedOutputName)
     }
 }
 
@@ -25,6 +26,11 @@ object ShareCompletionBus {
  */
 class ShareTargetChosenReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        ShareCompletionBus.notifyShareTargetChosen()
+        val sharedOutputName = intent.getStringExtra(EXTRA_SHARED_OUTPUT_NAME).orEmpty()
+        ShareCompletionBus.notifyShareTargetChosen(sharedOutputName)
+    }
+
+    companion object {
+        const val EXTRA_SHARED_OUTPUT_NAME = "com.airi.pdfknight.extra.SHARED_OUTPUT_NAME"
     }
 }
