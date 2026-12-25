@@ -470,7 +470,7 @@ private class AndroidCompressionTrialRunner : CompressionTrialRunner {
         }
     }
 
-    private fun tryReencodeImageXObject(
+    private suspend fun tryReencodeImageXObject(
         document: PDDocument,
         imageXObject: PDImageXObject,
         profile: Stage1Profile,
@@ -480,43 +480,92 @@ private class AndroidCompressionTrialRunner : CompressionTrialRunner {
             return null
         }
 
-        var sourceBitmap: Bitmap? = null
-        var outputBitmap: Bitmap? = null
+        val originalStreamBytes = imageXObject.cosObject.length
+        if (CompressionProfiles.shouldSkipStage1ImageReencode(originalStreamBytes, grayscale)) {
+            return null
+        }
+
+        var currentBitmap: Bitmap? = null
         return try {
-            sourceBitmap = imageXObject.image ?: return null
-            if (sourceBitmap.width <= 0 || sourceBitmap.height <= 0) {
+            currentCoroutineContext().ensureActive()
+            val decodedBitmap = imageXObject.image ?: return null
+            currentBitmap = decodedBitmap
+
+            val srcWidth = decodedBitmap.width
+            val srcHeight = decodedBitmap.height
+            if (srcWidth <= 0 || srcHeight <= 0) {
                 return null
             }
 
+            val effectiveMaxLongEdgePx = CompressionProfiles.effectiveStage1MaxLongEdgePx(profile, grayscale)
             val targetDimensions = CompressionProfiles.computeStage1TargetDimensions(
-                sourceWidth = sourceBitmap.width,
-                sourceHeight = sourceBitmap.height,
-                imageScale = profile.imageScale,
+                width = srcWidth,
+                height = srcHeight,
+                maxLongEdgePx = effectiveMaxLongEdgePx,
             )
+            val dstWidth = targetDimensions.first
+            val dstHeight = targetDimensions.second
             val targetQuality = CompressionProfiles.effectiveStage1JpegQuality(profile, grayscale)
+            val needsDownscale = dstWidth < srcWidth || dstHeight < srcHeight
 
-            outputBitmap = Bitmap.createBitmap(
-                targetDimensions.width,
-                targetDimensions.height,
-                Bitmap.Config.ARGB_8888,
-            )
-            val canvas = Canvas(outputBitmap)
-            // Flatten transparency onto white before JPEG compression so transparent logos do not turn black.
-            canvas.drawColor(Color.WHITE)
-
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-            if (grayscale) {
-                paint.colorFilter = createGrayscaleColorFilter()
+            if (needsDownscale) {
+                val steps = CompressionProfiles.computeProgressiveScaleSteps(
+                    srcWidth = srcWidth,
+                    srcHeight = srcHeight,
+                    dstWidth = dstWidth,
+                    dstHeight = dstHeight,
+                )
+                for ((stepIndex, step) in steps.withIndex()) {
+                    currentCoroutineContext().ensureActive()
+                    val previousBitmap = currentBitmap ?: return null
+                    val nextBitmap = Bitmap.createBitmap(
+                        step.first,
+                        step.second,
+                        Bitmap.Config.ARGB_8888,
+                    )
+                    try {
+                        drawBitmapOnWhiteBackground(
+                            source = previousBitmap,
+                            destination = nextBitmap,
+                            applyGrayscale = grayscale && stepIndex == steps.lastIndex,
+                        )
+                    } catch (t: Throwable) {
+                        nextBitmap.recycle()
+                        throw t
+                    }
+                    previousBitmap.recycle()
+                    currentBitmap = nextBitmap
+                }
+            } else if (decodedBitmap.hasAlpha() || grayscale) {
+                currentCoroutineContext().ensureActive()
+                val compositedBitmap = Bitmap.createBitmap(
+                    dstWidth,
+                    dstHeight,
+                    Bitmap.Config.ARGB_8888,
+                )
+                try {
+                    drawBitmapOnWhiteBackground(
+                        source = decodedBitmap,
+                        destination = compositedBitmap,
+                        applyGrayscale = grayscale,
+                    )
+                } catch (t: Throwable) {
+                    compositedBitmap.recycle()
+                    throw t
+                }
+                decodedBitmap.recycle()
+                currentBitmap = compositedBitmap
             }
-            val destRect = Rect(0, 0, targetDimensions.width, targetDimensions.height)
-            canvas.drawBitmap(sourceBitmap, null, destRect, paint)
 
+            currentCoroutineContext().ensureActive()
+            val finalBitmap = currentBitmap
             val jpegBytes = ByteArrayOutputStream().use { baos ->
-                outputBitmap.compress(Bitmap.CompressFormat.JPEG, targetQuality, baos)
+                finalBitmap.compress(Bitmap.CompressFormat.JPEG, targetQuality, baos)
                 baos.toByteArray()
             }
+            finalBitmap.recycle()
+            currentBitmap = null
 
-            val originalStreamBytes = imageXObject.cosObject.length
             if (!CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes, jpegBytes.size)) {
                 return null
             }
@@ -528,9 +577,26 @@ private class AndroidCompressionTrialRunner : CompressionTrialRunner {
             // Skip exotic or unsupported embedded image streams without failing the whole document.
             null
         } finally {
-            outputBitmap?.recycle()
-            sourceBitmap?.recycle()
+            currentBitmap?.takeIf { !it.isRecycled }?.recycle()
         }
+    }
+
+    private fun drawBitmapOnWhiteBackground(
+        source: Bitmap,
+        destination: Bitmap,
+        applyGrayscale: Boolean,
+    ) {
+        val canvas = Canvas(destination)
+        // Flatten transparency onto white before JPEG compression so transparent logos do not turn black.
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(
+            Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG,
+        )
+        if (applyGrayscale) {
+            paint.colorFilter = createGrayscaleColorFilter()
+        }
+        val destRect = Rect(0, 0, destination.width, destination.height)
+        canvas.drawBitmap(source, null, destRect, paint)
     }
 
     private suspend fun encodeStage2Trial(

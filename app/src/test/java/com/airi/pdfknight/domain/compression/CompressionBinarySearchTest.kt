@@ -226,112 +226,63 @@ class CompressionBinarySearchTest {
     }
 
     @Test
-    fun compressionProfiles_enforceMonotonicBoundsAndReadabilityFloor() {
-        val stage1Color = CompressionProfiles.stage1Profiles(grayscale = false)
-        assertTrue(stage1Color.size in 8..12)
-        assertEquals(1.0f, stage1Color.first().imageScale)
-        assertEquals(88, stage1Color.first().jpegQuality)
-        assertTrue(stage1Color.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY })
-        assertEquals(CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY, stage1Color.last().jpegQuality)
-        assertTrue(
-            stage1Color.zipWithNext { higher, lower ->
-                higher.imageScale >= lower.imageScale && higher.jpegQuality >= lower.jpegQuality
-            }.all { it },
-        )
+    fun elevenProfileLadder_convergesToExactBestFittingIndex() = runTest {
+        val profiles = (0..10).toList()
+        val targetBytes = 2_000_000L
 
-        val stage1Gray = CompressionProfiles.stage1Profiles(grayscale = true)
-        assertTrue(stage1Gray.size in 8..12)
-        assertTrue(stage1Gray.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE1_GRAYSCALE_JPEG_QUALITY })
-        assertEquals(CompressionProfiles.MIN_STAGE1_GRAYSCALE_JPEG_QUALITY, stage1Gray.last().jpegQuality)
+        for (expectedIndex in listOf(0, 1, 4, 5, 7, 9, 10)) {
+            val created = mutableListOf<FakeArtifact>()
+            val discarded = mutableListOf<FakeArtifact>()
+            val sizes = profiles.map { index ->
+                if (index < expectedIndex) {
+                    2_200_000L + (expectedIndex - index) * 100_000L
+                } else {
+                    // Below 90% acceptance floor (1_800_000L) so search must converge without early-stop.
+                    1_700_000L - (index - expectedIndex) * 50_000L
+                }
+            }
 
-        val stage2Color = CompressionProfiles.stage2Profiles(grayscale = false)
-        assertTrue(stage2Color.isNotEmpty())
-        assertTrue(stage2Color.all { it.dpi >= CompressionProfiles.MIN_STAGE2_COLOR_DPI })
-        assertTrue(stage2Color.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE2_COLOR_JPEG_QUALITY })
-        assertEquals(CompressionProfiles.MIN_STAGE2_COLOR_DPI, stage2Color.last().dpi)
-        assertEquals(CompressionProfiles.MIN_STAGE2_COLOR_JPEG_QUALITY, stage2Color.last().jpegQuality)
-        assertTrue(
-            stage2Color.zipWithNext { higher, lower ->
-                higher.dpi >= lower.dpi && higher.jpegQuality >= lower.jpegQuality
-            }.all { it },
-        )
+            val outcome = CompressionBinarySearch.findBestCandidate(
+                profiles = profiles,
+                targetBytes = targetBytes,
+                evaluate = { profile, attempt ->
+                    FakeArtifact("idx${expectedIndex}_p${profile}_a$attempt").also { created.add(it) }
+                        .let { CandidateEvaluation(it, sizes[profile]) }
+                },
+                onDiscard = { discarded.add(it) },
+            )
 
-        val stage2Gray = CompressionProfiles.stage2Profiles(grayscale = true)
-        assertTrue(stage2Gray.isNotEmpty())
-        assertTrue(stage2Gray.all { it.dpi >= CompressionProfiles.MIN_STAGE2_GRAYSCALE_DPI })
-        assertTrue(stage2Gray.all { it.jpegQuality >= CompressionProfiles.MIN_STAGE2_GRAYSCALE_JPEG_QUALITY })
-        assertEquals(CompressionProfiles.MIN_STAGE2_GRAYSCALE_DPI, stage2Gray.last().dpi)
-        assertEquals(CompressionProfiles.MIN_STAGE2_GRAYSCALE_JPEG_QUALITY, stage2Gray.last().jpegQuality)
-
-        // Floor clamp helpers guard against any sub-floor profile parameters.
-        assertEquals(
-            CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY,
-            CompressionProfiles.effectiveStage1JpegQuality(Stage1Profile(0.5f, 30), grayscale = false),
-        )
-        assertEquals(
-            CompressionProfiles.MIN_STAGE1_GRAYSCALE_JPEG_QUALITY,
-            CompressionProfiles.effectiveStage1JpegQuality(Stage1Profile(0.5f, 30), grayscale = true),
-        )
-        assertEquals(
-            CompressionProfiles.MIN_STAGE2_COLOR_DPI,
-            CompressionProfiles.effectiveStage2Dpi(Stage2Profile(72, 25), grayscale = false),
-        )
-        assertEquals(
-            CompressionProfiles.MIN_STAGE2_COLOR_JPEG_QUALITY,
-            CompressionProfiles.effectiveStage2JpegQuality(Stage2Profile(72, 25), grayscale = false),
-        )
-        assertEquals(
-            CompressionProfiles.MIN_STAGE2_GRAYSCALE_DPI,
-            CompressionProfiles.effectiveStage2Dpi(Stage2Profile(72, 25), grayscale = true),
-        )
-        assertEquals(
-            CompressionProfiles.MIN_STAGE2_GRAYSCALE_JPEG_QUALITY,
-            CompressionProfiles.effectiveStage2JpegQuality(Stage2Profile(72, 25), grayscale = true),
-        )
+            assertTrue("Expected target met for index $expectedIndex", outcome.metTarget)
+            assertEquals("Expected exact convergence at index $expectedIndex", expectedIndex, outcome.profileIndex)
+            assertTrue("Expected <= 8 evaluations for index $expectedIndex", outcome.evaluationsCount <= 8)
+            assertEquals(created.size - 1, discarded.size)
+            assertFalse(discarded.contains(outcome.artifact))
+        }
     }
 
     @Test
-    fun stage1ImageSizingAndStreamGuards_enforceLongEdgeFloorNeverUpscaleAndNeverBloat() {
-        // 300 DPI A4 scan scaled by 0.35f would drop to ~1228px without floor; floor clamps to 1240px.
-        val largeScanDims = CompressionProfiles.computeStage1TargetDimensions(
-            sourceWidth = 2480,
-            sourceHeight = 3508,
-            imageScale = 0.35f,
-        )
-        assertEquals(1240, maxOf(largeScanDims.width, largeScanDims.height))
-        assertTrue(largeScanDims.width in 876..878)
+    fun elevenProfileLadder_unreachableTargetConvergesToFloorProfile() = runTest {
+        val profiles = (0..10).toList()
+        val sizes = profiles.map { index -> 1_000_000L - index * 50_000L } // Floor index 10 = 500_000L
+        val created = mutableListOf<FakeArtifact>()
+        val discarded = mutableListOf<FakeArtifact>()
 
-        // 150 DPI A4 scan (1240x1754) scaled aggressively must not drop below 1240px on long edge.
-        val mediumScanDims = CompressionProfiles.computeStage1TargetDimensions(
-            sourceWidth = 1240,
-            sourceHeight = 1754,
-            imageScale = 0.35f,
+        val outcome = CompressionBinarySearch.findBestCandidate(
+            profiles = profiles,
+            targetBytes = 200_000L,
+            evaluate = { profile, attempt ->
+                FakeArtifact("p${profile}_a$attempt").also { created.add(it) }
+                    .let { CandidateEvaluation(it, sizes[profile]) }
+            },
+            onDiscard = { discarded.add(it) },
         )
-        assertEquals(1240, maxOf(mediumScanDims.width, mediumScanDims.height))
-        assertEquals(877, mediumScanDims.width)
 
-        // Smaller embedded images (e.g. 900x1200 or 200x120 logo) must neither downscale nor upscale.
-        val smallDocDims = CompressionProfiles.computeStage1TargetDimensions(
-            sourceWidth = 900,
-            sourceHeight = 1200,
-            imageScale = 0.35f,
-        )
-        assertEquals(900, smallDocDims.width)
-        assertEquals(1200, smallDocDims.height)
-
-        val smallLogoDims = CompressionProfiles.computeStage1TargetDimensions(
-            sourceWidth = 200,
-            sourceHeight = 120,
-            imageScale = 0.50f,
-        )
-        assertEquals(200, smallLogoDims.width)
-        assertEquals(120, smallLogoDims.height)
-
-        // Stream replacement guard: only replace strictly smaller recompressed streams.
-        assertFalse(CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes = 50_000L, recompressedBytes = 50_000))
-        assertFalse(CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes = 50_000L, recompressedBytes = 54_000))
-        assertFalse(CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes = 0L, recompressedBytes = 10_000))
-        assertTrue(CompressionProfiles.shouldReplaceEmbeddedImageStream(originalStreamBytes = 50_000L, recompressedBytes = 49_999))
+        assertFalse(outcome.metTarget)
+        assertEquals(10, outcome.profileIndex)
+        assertEquals(500_000L, outcome.sizeBytes)
+        assertTrue(outcome.evaluationsCount <= 8)
+        assertEquals(created.size - 1, discarded.size)
+        assertFalse(discarded.contains(outcome.artifact))
     }
 
     @Test

@@ -31,7 +31,7 @@ class HybridPdfCompressionEngineTest {
 
             val runner = RecordingTrialRunner(
                 stage1Sizer = { profile ->
-                    // Even at Stage 1's readability floor (q=50), scanned pages keep Stage 1 above 500 KB.
+                    // Even at Stage 1's readability floor (q=58), scanned pages keep Stage 1 above 500 KB.
                     600_000 + (profile.jpegQuality * 2_000)
                 },
                 stage2Sizer = { profile ->
@@ -72,7 +72,8 @@ class HybridPdfCompressionEngineTest {
             assertTrue(runner.stage1ProfilesSeen.isNotEmpty())
             assertTrue(
                 runner.stage1ProfilesSeen.all {
-                    it.jpegQuality >= CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY
+                    it.maxLongEdgePx >= CompressionProfiles.MIN_STAGE1_COLOR_LONG_EDGE_PX &&
+                        it.jpegQuality >= CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY
                 },
             )
             assertTrue(runner.stage2ProfilesSeen.isNotEmpty())
@@ -117,7 +118,8 @@ class HybridPdfCompressionEngineTest {
         assertEquals(CompressionStatus.BEST_EFFORT_OVER_TARGET, result.status)
         assertTrue(
             runner.stage1ProfilesSeen.all {
-                it.jpegQuality >= CompressionProfiles.MIN_STAGE1_GRAYSCALE_JPEG_QUALITY
+                it.maxLongEdgePx >= CompressionProfiles.MIN_STAGE1_GRAYSCALE_LONG_EDGE_PX &&
+                    it.jpegQuality >= CompressionProfiles.MIN_STAGE1_GRAYSCALE_JPEG_QUALITY
             },
         )
         assertTrue(
@@ -136,7 +138,9 @@ class HybridPdfCompressionEngineTest {
 
         val runner = RecordingTrialRunner(
             // Smallest Stage 1 is 408 KB, smallest Stage 2 is 400 KB (+2.0% <= 3% margin).
-            stage1Sizer = { profile -> 408_000 + (profile.jpegQuality - 50) * 1_000 },
+            stage1Sizer = { profile ->
+                408_000 + (profile.jpegQuality - CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY) * 1_000
+            },
             stage2Sizer = { profile -> 400_000 + (profile.dpi - 105) * 1_000 },
         )
         val engine = HybridPdfCompressionEngine(
@@ -169,7 +173,9 @@ class HybridPdfCompressionEngineTest {
 
         val runner = RecordingTrialRunner(
             // Smallest Stage 1 is 520 KB, smallest Stage 2 is 340 KB (-34.6%, >3% savings).
-            stage1Sizer = { profile -> 520_000 + (profile.jpegQuality - 50) * 1_000 },
+            stage1Sizer = { profile ->
+                520_000 + (profile.jpegQuality - CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY) * 1_000
+            },
             stage2Sizer = { profile -> 340_000 + (profile.dpi - 105) * 1_000 },
         )
         val engine = HybridPdfCompressionEngine(
@@ -223,6 +229,52 @@ class HybridPdfCompressionEngineTest {
 
         assertEquals(CompressionStatus.BEST_EFFORT_OVER_TARGET, result.status)
         assertEquals(350_000L, result.compressedBytes)
+        assertEquals(listOf(result.outputFile), workDir.listFiles().orEmpty().toList())
+    }
+
+    @Test
+    fun mixedPdfStage1FitsAtResolutionCap_returnsTextPreservedWithoutRunningStage2() = runTest {
+        val workDir = File(tempFolder.root, "work_stage1_cap")
+        val cacheManager = PdfCacheManager(workDir)
+        val sourceFile = createSizedFile("mixed_10mb.pdf", 10_000_000)
+        val targetBytes = 2_000_000L
+
+        val runner = RecordingTrialRunner(
+            stage1Sizer = { profile ->
+                when {
+                    profile.maxLongEdgePx >= 1950 -> 2_400_000
+                    profile.maxLongEdgePx == 1750 -> 1_880_000 // Inside 90%..96% acceptance window (1.8M..1.92M)
+                    else -> 1_500_000
+                }
+            },
+            stage2Sizer = { error("Stage 2 should not run when Stage 1 fits") },
+        )
+        val engine = HybridPdfCompressionEngine(
+            cacheManager = cacheManager,
+            inspector = StubPdfInspector(
+                PdfDocumentInfo(displayName = "mixed_10mb.pdf", sizeBytes = 10_000_000L, pageCount = 8),
+            ),
+            trialRunner = runner,
+        )
+
+        val result = engine.compress(
+            CompressionRequest(
+                sourceFile = sourceFile,
+                targetBytes = targetBytes,
+                grayscale = false,
+            ),
+        )
+
+        assertEquals(CompressionStatus.TEXT_PRESERVED, result.status)
+        assertEquals(1_880_000L, result.compressedBytes)
+        assertTrue(runner.stage1ProfilesSeen.isNotEmpty())
+        assertTrue(
+            runner.stage1ProfilesSeen.all {
+                it.maxLongEdgePx >= CompressionProfiles.MIN_STAGE1_COLOR_LONG_EDGE_PX &&
+                    it.jpegQuality >= CompressionProfiles.MIN_STAGE1_COLOR_JPEG_QUALITY
+            },
+        )
+        assertTrue(runner.stage2ProfilesSeen.isEmpty())
         assertEquals(listOf(result.outputFile), workDir.listFiles().orEmpty().toList())
     }
 

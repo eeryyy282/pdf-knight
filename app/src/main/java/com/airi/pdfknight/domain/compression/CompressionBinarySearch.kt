@@ -35,7 +35,7 @@ object CompressionBinarySearch {
     suspend fun <P, A> findBestCandidate(
         profiles: List<P>,
         targetBytes: Long,
-        maxEvaluations: Int = 6,
+        maxEvaluations: Int = 8,
         evaluate: suspend (profile: P, attemptIndex: Int) -> CandidateEvaluation<A>,
         onDiscard: (A) -> Unit,
     ): BinarySearchOutcome<A> {

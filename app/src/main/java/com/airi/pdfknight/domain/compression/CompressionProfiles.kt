@@ -3,18 +3,10 @@ package com.airi.pdfknight.domain.compression
 import kotlin.math.roundToInt
 
 /**
- * Pixel dimensions computed for an embedded image candidate.
- */
-data class ImageDimensions(
-    val width: Int,
-    val height: Int,
-)
-
-/**
  * Candidate configuration for Stage 1 embedded-image optimization while preserving text.
  */
 data class Stage1Profile(
-    val imageScale: Float,
+    val maxLongEdgePx: Int,
     val jpegQuality: Int,
 )
 
@@ -31,9 +23,11 @@ data class Stage2Profile(
  * down to the minimum legible document threshold.
  */
 object CompressionProfiles {
-    const val MIN_STAGE1_COLOR_JPEG_QUALITY: Int = 50
-    const val MIN_STAGE1_GRAYSCALE_JPEG_QUALITY: Int = 48
-    const val MIN_STAGE1_IMAGE_LONG_EDGE_PX: Int = 1240
+    const val MIN_STAGE1_COLOR_JPEG_QUALITY: Int = 58
+    const val MIN_STAGE1_GRAYSCALE_JPEG_QUALITY: Int = 54
+    const val MIN_STAGE1_COLOR_LONG_EDGE_PX: Int = 1200
+    const val MIN_STAGE1_GRAYSCALE_LONG_EDGE_PX: Int = 1100
+    const val MIN_RECOMPRESS_STREAM_BYTES: Long = 15_000L
 
     const val MIN_STAGE2_COLOR_DPI: Int = 105
     const val MIN_STAGE2_GRAYSCALE_DPI: Int = 96
@@ -41,29 +35,37 @@ object CompressionProfiles {
     const val MIN_STAGE2_GRAYSCALE_JPEG_QUALITY: Int = 48
 
     private val stage1ColorProfiles: List<Stage1Profile> = listOf(
-        Stage1Profile(imageScale = 1.00f, jpegQuality = 88),
-        Stage1Profile(imageScale = 0.90f, jpegQuality = 82),
-        Stage1Profile(imageScale = 0.80f, jpegQuality = 76),
-        Stage1Profile(imageScale = 0.72f, jpegQuality = 70),
-        Stage1Profile(imageScale = 0.64f, jpegQuality = 65),
-        Stage1Profile(imageScale = 0.56f, jpegQuality = 60),
-        Stage1Profile(imageScale = 0.50f, jpegQuality = 56),
-        Stage1Profile(imageScale = 0.44f, jpegQuality = 53),
-        Stage1Profile(imageScale = 0.38f, jpegQuality = 51),
-        Stage1Profile(imageScale = 0.35f, jpegQuality = MIN_STAGE1_COLOR_JPEG_QUALITY),
+        Stage1Profile(maxLongEdgePx = 2480, jpegQuality = 85),
+        Stage1Profile(maxLongEdgePx = 2480, jpegQuality = 78),
+        Stage1Profile(maxLongEdgePx = 2480, jpegQuality = 72),
+        Stage1Profile(maxLongEdgePx = 2200, jpegQuality = 74),
+        Stage1Profile(maxLongEdgePx = 1950, jpegQuality = 72),
+        Stage1Profile(maxLongEdgePx = 1750, jpegQuality = 70),
+        Stage1Profile(maxLongEdgePx = 1600, jpegQuality = 68),
+        Stage1Profile(maxLongEdgePx = 1450, jpegQuality = 65),
+        Stage1Profile(maxLongEdgePx = 1320, jpegQuality = 62),
+        Stage1Profile(maxLongEdgePx = 1200, jpegQuality = 60),
+        Stage1Profile(
+            maxLongEdgePx = MIN_STAGE1_COLOR_LONG_EDGE_PX,
+            jpegQuality = MIN_STAGE1_COLOR_JPEG_QUALITY,
+        ),
     )
 
     private val stage1GrayscaleProfiles: List<Stage1Profile> = listOf(
-        Stage1Profile(imageScale = 1.00f, jpegQuality = 88),
-        Stage1Profile(imageScale = 0.90f, jpegQuality = 82),
-        Stage1Profile(imageScale = 0.80f, jpegQuality = 76),
-        Stage1Profile(imageScale = 0.72f, jpegQuality = 70),
-        Stage1Profile(imageScale = 0.64f, jpegQuality = 65),
-        Stage1Profile(imageScale = 0.56f, jpegQuality = 60),
-        Stage1Profile(imageScale = 0.50f, jpegQuality = 55),
-        Stage1Profile(imageScale = 0.44f, jpegQuality = 52),
-        Stage1Profile(imageScale = 0.38f, jpegQuality = 50),
-        Stage1Profile(imageScale = 0.35f, jpegQuality = MIN_STAGE1_GRAYSCALE_JPEG_QUALITY),
+        Stage1Profile(maxLongEdgePx = 2480, jpegQuality = 82),
+        Stage1Profile(maxLongEdgePx = 2480, jpegQuality = 75),
+        Stage1Profile(maxLongEdgePx = 2200, jpegQuality = 72),
+        Stage1Profile(maxLongEdgePx = 1950, jpegQuality = 70),
+        Stage1Profile(maxLongEdgePx = 1750, jpegQuality = 68),
+        Stage1Profile(maxLongEdgePx = 1600, jpegQuality = 65),
+        Stage1Profile(maxLongEdgePx = 1450, jpegQuality = 62),
+        Stage1Profile(maxLongEdgePx = 1320, jpegQuality = 60),
+        Stage1Profile(maxLongEdgePx = 1200, jpegQuality = 58),
+        Stage1Profile(maxLongEdgePx = 1100, jpegQuality = 56),
+        Stage1Profile(
+            maxLongEdgePx = MIN_STAGE1_GRAYSCALE_LONG_EDGE_PX,
+            jpegQuality = MIN_STAGE1_GRAYSCALE_JPEG_QUALITY,
+        ),
     )
 
     private val stage2ColorProfiles: List<Stage2Profile> = listOf(
@@ -94,6 +96,11 @@ object CompressionProfiles {
     fun stage2Profiles(grayscale: Boolean = false): List<Stage2Profile> =
         if (grayscale) stage2GrayscaleProfiles else stage2ColorProfiles
 
+    fun effectiveStage1MaxLongEdgePx(profile: Stage1Profile, grayscale: Boolean): Int {
+        val floor = if (grayscale) MIN_STAGE1_GRAYSCALE_LONG_EDGE_PX else MIN_STAGE1_COLOR_LONG_EDGE_PX
+        return profile.maxLongEdgePx.coerceAtLeast(floor)
+    }
+
     fun effectiveStage1JpegQuality(profile: Stage1Profile, grayscale: Boolean): Int {
         val floor = if (grayscale) MIN_STAGE1_GRAYSCALE_JPEG_QUALITY else MIN_STAGE1_COLOR_JPEG_QUALITY
         return profile.jpegQuality.coerceIn(floor, 100)
@@ -110,34 +117,75 @@ object CompressionProfiles {
     }
 
     /**
-     * Computes Stage 1 target dimensions while enforcing the long-edge readability floor
-     * ([minLongEdgePx]) and never upscaling images that are already smaller than the target.
+     * Skips Stage 1 re-encoding for small color images (logos, stamps, ID thumbnails) to avoid
+     * JPEG generation loss. Grayscale conversion still re-encodes so output becomes monochrome.
+     */
+    fun shouldSkipStage1ImageReencode(
+        originalStreamBytes: Long,
+        grayscale: Boolean,
+    ): Boolean = !grayscale && (originalStreamBytes in 1L until MIN_RECOMPRESS_STREAM_BYTES)
+
+    /**
+     * Computes Stage 1 target dimensions capped by [maxLongEdgePx] while preserving aspect ratio
+     * and never upscaling or shrinking images already within the ceiling.
      */
     fun computeStage1TargetDimensions(
-        sourceWidth: Int,
-        sourceHeight: Int,
-        imageScale: Float,
-        minLongEdgePx: Int = MIN_STAGE1_IMAGE_LONG_EDGE_PX,
-    ): ImageDimensions {
-        require(sourceWidth > 0 && sourceHeight > 0) {
-            "Image dimensions must be positive ($sourceWidth x $sourceHeight)"
+        width: Int,
+        height: Int,
+        maxLongEdgePx: Int,
+    ): Pair<Int, Int> {
+        require(width > 0 && height > 0) {
+            "Image dimensions must be positive ($width x $height)"
         }
-        require(minLongEdgePx > 0) { "minLongEdgePx must be positive" }
-
-        val clampedScale = imageScale.coerceIn(0f, 1f)
-        val sourceLongEdge = maxOf(sourceWidth, sourceHeight)
-        val floorLongEdge = minOf(sourceLongEdge, minLongEdgePx)
-        val desiredLongEdge = (sourceLongEdge * clampedScale).roundToInt()
-        val targetLongEdge = desiredLongEdge.coerceIn(floorLongEdge, sourceLongEdge)
-
-        if (targetLongEdge == sourceLongEdge) {
-            return ImageDimensions(width = sourceWidth, height = sourceHeight)
+        require(maxLongEdgePx > 0) {
+            "maxLongEdgePx must be positive ($maxLongEdgePx)"
         }
+        val longEdge = maxOf(width, height)
+        if (longEdge <= maxLongEdgePx) {
+            return width to height
+        }
+        val scale = maxLongEdgePx.toFloat() / longEdge.toFloat()
+        val targetWidth = (width * scale).roundToInt().coerceAtLeast(1)
+        val targetHeight = (height * scale).roundToInt().coerceAtLeast(1)
+        return targetWidth to targetHeight
+    }
 
-        val effectiveScale = targetLongEdge.toFloat() / sourceLongEdge.toFloat()
-        val targetWidth = (sourceWidth * effectiveScale).roundToInt().coerceIn(1, sourceWidth)
-        val targetHeight = (sourceHeight * effectiveScale).roundToInt().coerceIn(1, sourceHeight)
-        return ImageDimensions(width = targetWidth, height = targetHeight)
+    /**
+     * Returns progressive halving dimensions ending with [dstWidth] x [dstHeight] when reducing
+     * beyond 2x on either axis, or a single final step when reduction is at most 2x.
+     */
+    fun computeProgressiveScaleSteps(
+        srcWidth: Int,
+        srcHeight: Int,
+        dstWidth: Int,
+        dstHeight: Int,
+    ): List<Pair<Int, Int>> {
+        require(srcWidth > 0 && srcHeight > 0) {
+            "Source dimensions must be positive ($srcWidth x $srcHeight)"
+        }
+        require(dstWidth > 0 && dstHeight > 0) {
+            "Target dimensions must be positive ($dstWidth x $dstHeight)"
+        }
+        val steps = mutableListOf<Pair<Int, Int>>()
+        var currentWidth = srcWidth
+        var currentHeight = srcHeight
+        while (currentWidth.toLong() > dstWidth.toLong() * 2L ||
+            currentHeight.toLong() > dstHeight.toLong() * 2L
+        ) {
+            val nextWidth = (currentWidth / 2).coerceAtLeast(dstWidth)
+            val nextHeight = (currentHeight / 2).coerceAtLeast(dstHeight)
+            if (nextWidth == dstWidth && nextHeight == dstHeight) {
+                break
+            }
+            if (nextWidth == currentWidth && nextHeight == currentHeight) {
+                break
+            }
+            steps.add(nextWidth to nextHeight)
+            currentWidth = nextWidth
+            currentHeight = nextHeight
+        }
+        steps.add(dstWidth to dstHeight)
+        return steps
     }
 
     /**
