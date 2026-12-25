@@ -10,3 +10,15 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# Defensive keep rules for PdfBox-Android / BouncyCastle (future-proofs packageScope widening)
+-keep class com.tom_roush.pdfbox.** { *; }
+-dontwarn com.tom_roush.pdfbox.**
+
+-keep class org.bouncycastle.** { *; }
+-dontwarn org.bouncycastle.**
+
+# Keep explicit non-exported Share Sheet chooser callback receiver
+-keep class com.airi.pdfknight.data.pdf.ShareTargetChosenReceiver {
+    <init>();
+}

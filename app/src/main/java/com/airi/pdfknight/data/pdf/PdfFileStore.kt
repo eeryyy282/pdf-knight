@@ -1,10 +1,12 @@
 package com.airi.pdfknight.data.pdf
 
+import android.app.PendingIntent
 import android.content.ClipData
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import com.airi.pdfknight.domain.model.InvalidPdfException
@@ -102,7 +104,19 @@ class AndroidPdfFileStore(
             clipData = ClipData.newRawUri(file.name, contentUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        return Intent.createChooser(sendIntent, chooserTitle)
+        val callbackIntent = Intent(appContext, ShareTargetChosenReceiver::class.java)
+        val pendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val chooserCallback = PendingIntent.getBroadcast(
+            appContext,
+            SHARE_CHOOSER_REQUEST_CODE,
+            callbackIntent,
+            pendingIntentFlags,
+        )
+        return Intent.createChooser(sendIntent, chooserTitle, chooserCallback.intentSender)
     }
 
     override fun buildSuggestedOutputFileName(originalDisplayName: String): String =
@@ -159,6 +173,7 @@ class AndroidPdfFileStore(
         private const val PDF_EXTENSION = ".pdf"
         private const val OUTPUT_SUFFIX = "_compressed.pdf"
         private const val COPY_BUFFER_SIZE_BYTES = 8 * 1024
+        private const val SHARE_CHOOSER_REQUEST_CODE = 1001
 
         /**
          * Pure helper converting a user-facing PDF display name into a suggested compressed name.

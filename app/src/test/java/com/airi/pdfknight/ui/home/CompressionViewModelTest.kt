@@ -374,24 +374,111 @@ class CompressionViewModelTest {
 
             var resultState = viewModel.uiState.value as CompressionUiState.ResultReady
             assertFalse(resultState.hasSavedResult)
+            assertEquals(ResultExportState.UNSAVED, resultState.exportState)
 
             fileStore.exportFailure = IOException("Permission denied")
             viewModel.onSaveDestinationPicked(createTestUri())
             advanceUntilIdle()
             resultState = viewModel.uiState.value as CompressionUiState.ResultReady
             assertFalse(resultState.hasSavedResult)
+            assertEquals(ResultExportState.UNSAVED, resultState.exportState)
 
             fileStore.exportFailure = null
             viewModel.onSaveDestinationPicked(createTestUri())
             advanceUntilIdle()
             resultState = viewModel.uiState.value as CompressionUiState.ResultReady
             assertTrue(resultState.hasSavedResult)
+            assertEquals(ResultExportState.SAVED, resultState.exportState)
 
             viewModel.onAdjustSettings()
             viewModel.onStartCompression()
             advanceUntilIdle()
             resultState = viewModel.uiState.value as CompressionUiState.ResultReady
             assertFalse(resultState.hasSavedResult)
+            assertEquals(ResultExportState.UNSAVED, resultState.exportState)
+        }
+
+    @Test
+    fun onResultShared_transitionsUnsavedToSharedOnly_andAllowsUpgradeToSaved() =
+        runTest(testDispatcher) {
+            val sourceFile = tempFolder.newFile("shared_src.pdf")
+            val outputFile = tempFolder.newFile("shared_out.pdf")
+            val fileStore = FakePdfFileStore(ImportedPdfFile(sourceFile, "CV.pdf"))
+            val inspector = FakePdfInspector(
+                PdfDocumentInfo(displayName = "CV.pdf", sizeBytes = 1_500_000L, pageCount = 2),
+            )
+            val engine = FakeCompressionEngine(
+                result = CompressionResult(
+                    outputFile = outputFile,
+                    originalBytes = 1_500_000L,
+                    compressedBytes = 420_000L,
+                    pageCount = 2,
+                    status = CompressionStatus.TEXT_PRESERVED,
+                ),
+            )
+            val viewModel = createViewModel(fileStore, inspector, engine)
+
+            viewModel.onPdfPicked(createTestUri())
+            advanceUntilIdle()
+            viewModel.onStartCompression()
+            advanceUntilIdle()
+
+            var resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+            assertEquals(ResultExportState.UNSAVED, resultState.exportState)
+
+            viewModel.onResultShared()
+            resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+            assertEquals(ResultExportState.SHARED_ONLY, resultState.exportState)
+            assertFalse(resultState.hasSavedResult)
+
+            viewModel.onSaveDestinationPicked(createTestUri())
+            advanceUntilIdle()
+            resultState = viewModel.uiState.value as CompressionUiState.ResultReady
+            assertEquals(ResultExportState.SAVED, resultState.exportState)
+            assertTrue(resultState.hasSavedResult)
+        }
+
+    @Test
+    fun onResultShared_preservesSavedStateAndNoOpsOutsideResultReady() =
+        runTest(testDispatcher) {
+            val sourceFile = tempFolder.newFile("saved_share_src.pdf")
+            val outputFile = tempFolder.newFile("saved_share_out.pdf")
+            val fileStore = FakePdfFileStore(ImportedPdfFile(sourceFile, "Ijazah.pdf"))
+            val inspector = FakePdfInspector(
+                PdfDocumentInfo(displayName = "Ijazah.pdf", sizeBytes = 1_800_000L, pageCount = 1),
+            )
+            val engine = FakeCompressionEngine(
+                result = CompressionResult(
+                    outputFile = outputFile,
+                    originalBytes = 1_800_000L,
+                    compressedBytes = 380_000L,
+                    pageCount = 1,
+                    status = CompressionStatus.TEXT_PRESERVED,
+                ),
+            )
+            val viewModel = createViewModel(fileStore, inspector, engine)
+
+            viewModel.onResultShared()
+            assertEquals(CompressionUiState.Idle(), viewModel.uiState.value)
+
+            viewModel.onPdfPicked(createTestUri())
+            advanceUntilIdle()
+            viewModel.onResultShared()
+            assertTrue(viewModel.uiState.value is CompressionUiState.FileSelected)
+
+            viewModel.onStartCompression()
+            advanceUntilIdle()
+            viewModel.onSaveDestinationPicked(createTestUri())
+            advanceUntilIdle()
+            assertEquals(
+                ResultExportState.SAVED,
+                (viewModel.uiState.value as CompressionUiState.ResultReady).exportState,
+            )
+
+            viewModel.onResultShared()
+            val finalState = viewModel.uiState.value as CompressionUiState.ResultReady
+            assertEquals(ResultExportState.SAVED, finalState.exportState)
+            assertTrue(finalState.hasSavedResult)
         }
 
     @Test

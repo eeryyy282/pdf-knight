@@ -121,8 +121,8 @@ internal fun ErrorBannerCard(
 
 @Composable
 internal fun KnightWatermarkFooter(
-    textColor: Color = WarmSlate,
     modifier: Modifier = Modifier,
+    textColor: Color = WarmSlate,
 ) {
     Text(
         text = stringResource(R.string.watermark_footer),

@@ -10,6 +10,7 @@ import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.Log
+import androidx.core.graphics.createBitmap
 import com.airi.pdfknight.domain.compression.BestEffortCandidateSource
 import com.airi.pdfknight.domain.compression.BinarySearchOutcome
 import com.airi.pdfknight.domain.compression.CandidateEvaluation
@@ -518,11 +519,7 @@ private class AndroidCompressionTrialRunner : CompressionTrialRunner {
                 for ((stepIndex, step) in steps.withIndex()) {
                     currentCoroutineContext().ensureActive()
                     val previousBitmap = currentBitmap ?: return null
-                    val nextBitmap = Bitmap.createBitmap(
-                        step.first,
-                        step.second,
-                        Bitmap.Config.ARGB_8888,
-                    )
+                    val nextBitmap = createBitmap(step.first, step.second)
                     try {
                         drawBitmapOnWhiteBackground(
                             source = previousBitmap,
@@ -538,11 +535,7 @@ private class AndroidCompressionTrialRunner : CompressionTrialRunner {
                 }
             } else if (decodedBitmap.hasAlpha() || grayscale) {
                 currentCoroutineContext().ensureActive()
-                val compositedBitmap = Bitmap.createBitmap(
-                    dstWidth,
-                    dstHeight,
-                    Bitmap.Config.ARGB_8888,
-                )
+                val compositedBitmap = createBitmap(dstWidth, dstHeight)
                 try {
                     drawBitmapOnWhiteBackground(
                         source = decodedBitmap,
@@ -668,7 +661,7 @@ private class AndroidCompressionTrialRunner : CompressionTrialRunner {
         var renderBitmap: Bitmap? = null
         var grayscaleBitmap: Bitmap? = null
         return try {
-            renderBitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+            renderBitmap = createBitmap(bitmapWidth, bitmapHeight)
             renderBitmap.eraseColor(Color.WHITE)
             pdfPage.render(
                 renderBitmap,
@@ -678,7 +671,7 @@ private class AndroidCompressionTrialRunner : CompressionTrialRunner {
             )
 
             val bitmapToEncode = if (grayscale) {
-                Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888).also { gray ->
+                createBitmap(bitmapWidth, bitmapHeight).also { gray ->
                     grayscaleBitmap = gray
                     val canvas = Canvas(gray)
                     val paint = Paint().apply {

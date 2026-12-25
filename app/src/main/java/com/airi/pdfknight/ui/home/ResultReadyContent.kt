@@ -207,8 +207,8 @@ internal fun ResultReadyContent(
                             )
                         }
 
-                        if (state.hasSavedResult) {
-                            Surface(
+                        when (state.exportState) {
+                            ResultExportState.SAVED -> Surface(
                                 shape = PdfKnightChipShape,
                                 color = SageTint,
                             ) {
@@ -228,6 +228,27 @@ internal fun ResultReadyContent(
                                     )
                                 }
                             }
+                            ResultExportState.SHARED_ONLY -> Surface(
+                                shape = PdfKnightChipShape,
+                                color = BlushTint,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    ShareNodesGlyph(
+                                        tint = OnBlushContainer,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.badge_result_shared),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = OnBlushContainer,
+                                    )
+                                }
+                            }
+                            ResultExportState.UNSAVED -> Unit
                         }
                     }
 

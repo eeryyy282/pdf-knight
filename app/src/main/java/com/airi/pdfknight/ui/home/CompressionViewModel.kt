@@ -53,6 +53,15 @@ enum class CustomSizeError {
 }
 
 /**
+ * Export lifecycle for a compressed PDF shown in [CompressionUiState.ResultReady].
+ */
+enum class ResultExportState {
+    UNSAVED,
+    SHARED_ONLY,
+    SAVED,
+}
+
+/**
  * One-shot UI events emitted for transient feedback such as Snackbars.
  */
 sealed interface CompressionUiEvent {
@@ -108,8 +117,11 @@ sealed interface CompressionUiState {
         val result: CompressionResult,
         val isPreviewOpen: Boolean = false,
         val isSaving: Boolean = false,
-        val hasSavedResult: Boolean = false,
-    ) : CompressionUiState
+        val exportState: ResultExportState = ResultExportState.UNSAVED,
+    ) : CompressionUiState {
+        val hasSavedResult: Boolean
+            get() = exportState == ResultExportState.SAVED
+    }
 }
 
 /**
@@ -385,7 +397,7 @@ class CompressionViewModel(
                 fileStore.exportToUri(current.result.outputFile, destinationUri)
                 _uiState.update { state ->
                     if (state is CompressionUiState.ResultReady) {
-                        state.copy(isSaving = false, hasSavedResult = true)
+                        state.copy(isSaving = false, exportState = ResultExportState.SAVED)
                     } else {
                         state
                     }
@@ -433,6 +445,18 @@ class CompressionViewModel(
         )
         lastFileSelectedState = restored
         _uiState.value = restored
+    }
+
+    fun onResultShared() {
+        _uiState.update { state ->
+            if (state is CompressionUiState.ResultReady &&
+                state.exportState == ResultExportState.UNSAVED
+            ) {
+                state.copy(exportState = ResultExportState.SHARED_ONLY)
+            } else {
+                state
+            }
+        }
     }
 
     fun onShareFailed() {

@@ -30,6 +30,7 @@ import com.airi.pdfknight.data.pdf.HybridPdfCompressionEngine
 import com.airi.pdfknight.data.pdf.PdfBoxPdfInspector
 import com.airi.pdfknight.data.pdf.PdfCacheManager
 import com.airi.pdfknight.data.pdf.PdfFileStore
+import com.airi.pdfknight.data.pdf.ShareCompletionBus
 import com.airi.pdfknight.ui.home.CompressionUiEvent
 import com.airi.pdfknight.ui.home.CompressionUiState
 import com.airi.pdfknight.ui.home.CompressionViewModel
@@ -115,6 +116,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(viewModel) {
+                ShareCompletionBus.events.collect {
+                    viewModel.onResultShared()
+                }
+            }
+
             PdfKnightTheme(lightSystemBars = !showComposeSplash) {
                 Box(
                     modifier = Modifier
@@ -136,7 +143,7 @@ class MainActivity : ComponentActivity() {
                         onOpenPreviewClick = viewModel::onOpenPreview,
                         onClosePreviewClick = viewModel::onClosePreview,
                         onSavePdfClick = {
-                            val currentState = uiState as? CompressionUiState.ResultReady
+                            val currentState = viewModel.uiState.value as? CompressionUiState.ResultReady
                                 ?: return@HomeScreen
                             val suggestedName = viewModel.buildSuggestedOutputFileName(
                                 currentState.documentInfo.displayName,
@@ -144,7 +151,7 @@ class MainActivity : ComponentActivity() {
                             savePdfLauncher.launch(suggestedName)
                         },
                         onSharePdfClick = {
-                            val currentState = uiState as? CompressionUiState.ResultReady
+                            val currentState = viewModel.uiState.value as? CompressionUiState.ResultReady
                                 ?: return@HomeScreen
                             shareCompressedPdf(currentState.result.outputFile)
                         },

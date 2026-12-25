@@ -8,12 +8,13 @@ All processing runs locally on the device. No files are uploaded to external ser
 ## 2. Target Platform & Technical Stack
 - **App Name**: PDF Knight
 - **Package Name**: `com.airi.pdfknight`
-- **Platform**: Android (`minSdk = 26`, Android 8.0 Oreo and above)
-- **Language & UI**: Kotlin, Jetpack Compose (Material 3)
+- **Platform**: Android (`minSdk = 26`, `compileSdk = 37`, `targetSdk = 37`, AGP `9.5.3`, Kotlin `2.5.0`, Gradle `9.6.0`)
+- **Language & UI**: Kotlin, Jetpack Compose (Material 3, pure-light royal companion theme)
 - **Concurrency**: Kotlin Coroutines & Flow (`Dispatchers.IO` / `Dispatchers.Default`)
 - **PDF Engine**: Hybrid approach using `com.tom-roush:pdfbox-android:2.0.27.0` combined with native Android `android.graphics.pdf.PdfRenderer` for fast page preview and raster fallback.
-- **Storage & Sharing**: Android Storage Access Framework (SAF via `OpenDocument` / `CreateDocument`) and `FileProvider` for sharing. No legacy broad storage permissions required.
-- **Architecture**: Clean modular separation (`ui`, `domain`, `data/pdf`) with atomic Git commits per milestone.
+- **Storage & Sharing**: Android Storage Access Framework (SAF via `OpenDocument` / `CreateDocument`) and `FileProvider` for sharing, paired with an explicit non-exported `ShareTargetChosenReceiver` chooser callback (`IntentSender`) to track Share Sheet completion accurately. No legacy broad storage permissions required.
+- **Architecture**: Clean modular separation (`ui`, `domain`, `data/pdf`) with atomic Git commits per milestone and GitHub Actions CI (`.github/workflows/ci.yml`).
+- **Phase 1 Status**: **Release-Ready** (unit tests, Android Lint, debug APK, unsigned R8 release APK verified).
 
 ## 3. Scope
 
@@ -23,31 +24,40 @@ All processing runs locally on the device. No files are uploaded to external ser
     - Validate readable PDF structure and display file metadata: file name, original size (formatted in KB/MB), and page count.
 2. **Target Size Selection**:
     - Quick presets: `200 KB`, `500 KB`, `1000 KB`, `2000 KB`.
-    - Custom target input supporting numeric values with a `KB` / `MB` unit toggle.
-    - **Conservative Byte Limit Rule**: Because upload portals vary between decimal KB (`1000` bytes) and binary KiB (`1024` bytes), the engine should target strictly below `targetKb * 1000` bytes (with an internal safety window of roughly 90% to 96% of that limit) so output files reliably pass strict upload validators.
-3. **Advanced Options (Collapsed by Default)**:
-    - Optional **Grayscale Mode** toggle (off by default) to further shrink photo-heavy documents when color is not required.
+    - Custom target input via a dedicated **in-app custom numpad modal sheet** (`CustomSizeNumpadSheet`) with a `KB` / `MB` unit toggle, Indonesian decimal comma support, and live validation (`CustomNumpadReducer`).
+    - **Conservative Byte Limit Rule**: Because upload portals vary between decimal KB (`1000` bytes) and binary KiB (`1024` bytes), the engine targets strictly below `targetKb * 1000` bytes (with an internal safety window of roughly 90% to 96% of that limit) so output files reliably pass strict upload validators.
+3. **Advanced Options**:
+    - Optional **Grayscale Mode** toggle (`Mode Hitam Putih`, off by default) to further shrink photo-heavy documents when color is not required.
 4. **Hybrid 2-Stage Compression Engine**:
     - **Pre-check**: If the input file is already `<= targetBytes`, do not silently degrade quality. Notify the user that the file already meets the target and let them choose a smaller custom target or pick another file.
     - **Stage 1 - Smart Optimization (Text Preserved)**:
         - Load PDF using `MemoryUsageSetting.setupTempFileOnly()` to prevent Out-Of-Memory (OOM) crashes on large documents.
         - Strip redundant metadata and embedded thumbnails.
-        - Re-encode embedded `PDImageXObject` assets using binary search (typically 4 to 6 iterations) over resolution scale and JPEG quality.
+        - Re-encode embedded `PDImageXObject` assets using binary search (`CompressionBinarySearch`) over ordered profiles (`CompressionProfiles`) with **resolution-aware long-edge capping**, **progressive 2x halving downscaling**, a **small color image skip guard** (`< 15 KB` unchanged unless grayscale is enabled), and a **no-inflation guard** (rejects re-encoded streams that are not strictly smaller).
+        - Enforce Stage 1 readability floors:
+            - **Color**: `1200 px` long-edge ceiling / JPEG quality `58`.
+            - **Grayscale**: `1100 px` long-edge ceiling / JPEG quality `54`.
         - Apply grayscale conversion if enabled.
         - If output size `<= targetBytes`, stop and return result with status `TEXT_PRESERVED`.
     - **Stage 2 - Exact-Size Fallback (Rasterized)**:
         - Triggered automatically only if Stage 1 cannot meet `targetBytes` (for example, heavily styled multi-page scans or large embedded fonts).
-        - Render pages via `PdfRenderer`, prioritizing DPI downscaling before aggressive JPEG compression drops using binary search.
+        - Render pages via `PdfRenderer`, prioritizing DPI downscaling before aggressive JPEG quality drops using binary search.
+        - Enforce Stage 2 readability floors:
+            - **Color**: `105 DPI` / JPEG quality `50`.
+            - **Grayscale**: `96 DPI` / JPEG quality `48`.
         - Return result with status `RASTERIZED_EXACT` so the UI transparently informs the user.
     - **Unreachable Target Handling**:
-        - Enforce a minimum readability floor (for example, minimum 72 DPI and minimum JPEG quality 25).
-        - If the smallest readable output still exceeds `targetBytes`, return the best result with status `BEST_EFFORT_OVER_TARGET` and an explicit notice so the user can inspect readability before deciding.
+        - If the smallest readable output at the Stage 1 / Stage 2 floors still exceeds `targetBytes`, select the best candidate among Stage 1, Stage 2, and original (`CompressionOutcomePolicy`) and return status `BEST_EFFORT_OVER_TARGET` with an explicit notice so the user can inspect readability before deciding.
     - **Cancellation & Cache Hygiene**:
         - Compression must be cancellable mid-run via Coroutine cancellation.
         - All intermediate temporary files in `cacheDir` must be cleaned up on completion, cancellation, error, and app startup.
-5. **Result Verification, Preview & Export**:
-    - Display original size, final size, percentage saved, and compression mode badge.
+5. **Result Verification, Preview & Export (`ResultExportState` Option B)**:
+    - Display original size, final size, percentage saved, animated comparison bar, and compression mode badge.
     - Built-in page-by-page preview (via `PdfRenderer` with zoom support) so the user can verify text legibility before saving.
+    - **Export State Tracking (`ResultExportState`)**:
+        - `UNSAVED`: initial state on every new compression run; no extra status pill. Navigating away (`Ubah Target`, `Kompres Berkas Lain`, or system Back) displays the warning confirmation sheet (`"Hasil PDF belum disimpan"`).
+        - `SHARED_ONLY`: entered strictly when the user picks a destination app inside the official Android Share Sheet (`Intent.createChooser` with `IntentSender` -> explicit non-exported `ShareTargetChosenReceiver` -> `ShareCompletionBus`). Pressing Back from the Share Sheet does **not** trigger this state. Displays a permanent `"Sudah dibagikan"` badge. Navigating away opens the neutral Option B sheet (`"Simpan salinan di HP juga?"`, primary `"Simpan ke HP"`, secondary `"Lanjut Tanpa Simpan"`).
+        - `SAVED`: entered strictly after SAF `CreateDocument` export succeeds without error. Never downgraded back to `SHARED_ONLY` if shared afterward. Displays a permanent `"Sudah disimpan"` badge and updates the primary CTA to `"Simpan Salinan PDF"`. Navigating away bypasses the confirmation sheet completely with zero friction.
     - **Save**: Export to user-chosen location via SAF (`CreateDocument`) with default name `{original_name}_compressed.pdf`.
     - **Share**: Share directly via Android Share Sheet using `FileProvider`.
     - **Clean Home Screen**: No persistent compression history list or cluttered dashboard on the main screen.

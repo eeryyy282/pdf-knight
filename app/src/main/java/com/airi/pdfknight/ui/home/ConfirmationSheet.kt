@@ -66,7 +66,7 @@ private data class ConfirmationSpec(
 @Composable
 internal fun KnightConfirmationSheet(
     pending: PendingConfirmation,
-    hasSavedResult: Boolean,
+    exportState: ResultExportState,
     onDismiss: () -> Unit,
     onPrimaryAction: () -> Unit,
     onSecondaryConfirm: () -> Unit,
@@ -87,7 +87,7 @@ internal fun KnightConfirmationSheet(
     ) {
         ConfirmationSheetContent(
             pending = pending,
-            hasSavedResult = hasSavedResult,
+            exportState = exportState,
             onPrimaryAction = onPrimaryAction,
             onSecondaryConfirm = onSecondaryConfirm,
         )
@@ -97,12 +97,12 @@ internal fun KnightConfirmationSheet(
 @Composable
 internal fun ConfirmationSheetContent(
     pending: PendingConfirmation,
-    hasSavedResult: Boolean,
+    exportState: ResultExportState,
     onPrimaryAction: () -> Unit,
     onSecondaryConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val spec = resolveConfirmationSpec(pending = pending, hasSavedResult = hasSavedResult)
+    val spec = resolveConfirmationSpec(pending = pending, exportState = exportState)
     val backdropColor = if (spec.isWarning) AmberTint else BlushTint
     val secondaryContainerColor = if (spec.isWarning) CrimsonTint else WarmSand
     val secondaryContentColor = if (spec.isWarning) CrimsonError else DeepCharcoal
@@ -213,7 +213,7 @@ private fun SheetActionButton(
 
 private fun resolveConfirmationSpec(
     pending: PendingConfirmation,
-    hasSavedResult: Boolean,
+    exportState: ResultExportState,
 ): ConfirmationSpec = when (pending) {
     PendingConfirmation.LEAVE_FILE_SELECTED -> ConfirmationSpec(
         titleRes = R.string.confirm_leave_file_title,
@@ -229,16 +229,16 @@ private fun resolveConfirmationSpec(
         secondaryLabelRes = R.string.confirm_cancel_compression_confirm,
         isWarning = true,
     )
-    PendingConfirmation.ADJUST_TARGET_FROM_RESULT -> if (hasSavedResult) {
-        ConfirmationSpec(
-            titleRes = R.string.confirm_saved_adjust_title,
-            messageRes = R.string.confirm_saved_adjust_message,
-            primaryLabelRes = R.string.confirm_stay,
-            secondaryLabelRes = R.string.confirm_adjust_confirm,
+    PendingConfirmation.ADJUST_TARGET_FROM_RESULT -> when (exportState) {
+        ResultExportState.SHARED_ONLY -> ConfirmationSpec(
+            titleRes = R.string.confirm_shared_copy_title,
+            messageRes = R.string.confirm_shared_copy_message,
+            primaryLabelRes = R.string.confirm_save_to_device,
+            secondaryLabelRes = R.string.confirm_continue_without_saving,
             isWarning = false,
         )
-    } else {
-        ConfirmationSpec(
+        ResultExportState.UNSAVED,
+        ResultExportState.SAVED -> ConfirmationSpec(
             titleRes = R.string.confirm_unsaved_adjust_title,
             messageRes = R.string.confirm_unsaved_adjust_message,
             primaryLabelRes = R.string.confirm_save_first,
@@ -246,16 +246,16 @@ private fun resolveConfirmationSpec(
             isWarning = true,
         )
     }
-    PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT -> if (hasSavedResult) {
-        ConfirmationSpec(
-            titleRes = R.string.confirm_saved_new_title,
-            messageRes = R.string.confirm_saved_new_message,
-            primaryLabelRes = R.string.confirm_stay,
-            secondaryLabelRes = R.string.confirm_new_file_confirm,
+    PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT -> when (exportState) {
+        ResultExportState.SHARED_ONLY -> ConfirmationSpec(
+            titleRes = R.string.confirm_shared_copy_title,
+            messageRes = R.string.confirm_shared_copy_message,
+            primaryLabelRes = R.string.confirm_save_to_device,
+            secondaryLabelRes = R.string.confirm_continue_without_saving,
             isWarning = false,
         )
-    } else {
-        ConfirmationSpec(
+        ResultExportState.UNSAVED,
+        ResultExportState.SAVED -> ConfirmationSpec(
             titleRes = R.string.confirm_unsaved_new_title,
             messageRes = R.string.confirm_unsaved_new_message,
             primaryLabelRes = R.string.confirm_save_first,
@@ -265,14 +265,29 @@ private fun resolveConfirmationSpec(
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Confirmation Sheet Unsaved", showBackground = true)
 @Composable
 private fun ConfirmationSheetPreview() {
     PdfKnightTheme {
         Surface(color = SoftIvory) {
             ConfirmationSheetContent(
                 pending = PendingConfirmation.ADJUST_TARGET_FROM_RESULT,
-                hasSavedResult = false,
+                exportState = ResultExportState.UNSAVED,
+                onPrimaryAction = {},
+                onSecondaryConfirm = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Confirmation Sheet Shared Only", showBackground = true)
+@Composable
+private fun ConfirmationSheetSharedOnlyPreview() {
+    PdfKnightTheme {
+        Surface(color = SoftIvory) {
+            ConfirmationSheetContent(
+                pending = PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT,
+                exportState = ResultExportState.SHARED_ONLY,
                 onPrimaryAction = {},
                 onSecondaryConfirm = {},
             )

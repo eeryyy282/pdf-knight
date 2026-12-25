@@ -163,7 +163,11 @@ fun HomeScreen(
                 pendingConfirmation = PendingConfirmation.CANCEL_COMPRESSION
             }
             is CompressionUiState.ResultReady -> {
-                pendingConfirmation = PendingConfirmation.ADJUST_TARGET_FROM_RESULT
+                if (uiState.exportState == ResultExportState.SAVED) {
+                    onAdjustSettingsClick()
+                } else {
+                    pendingConfirmation = PendingConfirmation.ADJUST_TARGET_FROM_RESULT
+                }
             }
             is CompressionUiState.Idle -> {
                 val now = SystemClock.uptimeMillis()
@@ -264,10 +268,18 @@ fun HomeScreen(
                     onOpenPreviewClick = onOpenPreviewClick,
                     onSharePdfClick = onSharePdfClick,
                     onAdjustSettingsClick = {
-                        pendingConfirmation = PendingConfirmation.ADJUST_TARGET_FROM_RESULT
+                        if (state.exportState == ResultExportState.SAVED) {
+                            onAdjustSettingsClick()
+                        } else {
+                            pendingConfirmation = PendingConfirmation.ADJUST_TARGET_FROM_RESULT
+                        }
                     },
                     onCompressAnotherClick = {
-                        pendingConfirmation = PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT
+                        if (state.exportState == ResultExportState.SAVED) {
+                            onCompressAnotherClick()
+                        } else {
+                            pendingConfirmation = PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT
+                        }
                     },
                 )
             }
@@ -283,13 +295,14 @@ fun HomeScreen(
 
         val activeConfirmation = pendingConfirmation
         if (activeConfirmation != null) {
-            val hasSavedResult = (uiState as? CompressionUiState.ResultReady)?.hasSavedResult == true
+            val exportState = (uiState as? CompressionUiState.ResultReady)?.exportState
+                ?: ResultExportState.UNSAVED
             KnightConfirmationSheet(
                 pending = activeConfirmation,
-                hasSavedResult = hasSavedResult,
+                exportState = exportState,
                 onDismiss = { pendingConfirmation = null },
                 onPrimaryAction = {
-                    val needsSaveFirst = !hasSavedResult &&
+                    val needsSaveFirst = exportState != ResultExportState.SAVED &&
                         (activeConfirmation == PendingConfirmation.ADJUST_TARGET_FROM_RESULT ||
                             activeConfirmation == PendingConfirmation.COMPRESS_ANOTHER_FROM_RESULT)
                     pendingConfirmation = null
@@ -1080,13 +1093,63 @@ private fun HomeResultBestEffortPreview() {
             ),
             targetBytes = 200_000L,
             grayscaleEnabled = false,
-            hasSavedResult = false,
+            exportState = ResultExportState.UNSAVED,
             result = CompressionResult(
                 outputFile = File("Lamaran Kerja Yulti_compressed.pdf"),
                 originalBytes = 2_450_000L,
                 compressedBytes = 312_000L,
                 pageCount = 6,
                 status = CompressionStatus.BEST_EFFORT_OVER_TARGET,
+            ),
+        ),
+    )
+}
+
+@Preview(name = "Home Result Shared", showBackground = true)
+@Composable
+private fun HomeResultSharedPreview() {
+    HomeScreenPreviewShell(
+        uiState = CompressionUiState.ResultReady(
+            sourceFile = File("Lamaran Kerja Yulti.pdf"),
+            documentInfo = PdfDocumentInfo(
+                displayName = "Lamaran Kerja Yulti.pdf",
+                sizeBytes = 2_450_000L,
+                pageCount = 6,
+            ),
+            targetBytes = 500_000L,
+            grayscaleEnabled = false,
+            exportState = ResultExportState.SHARED_ONLY,
+            result = CompressionResult(
+                outputFile = File("Lamaran Kerja Yulti_compressed.pdf"),
+                originalBytes = 2_450_000L,
+                compressedBytes = 468_000L,
+                pageCount = 6,
+                status = CompressionStatus.TEXT_PRESERVED,
+            ),
+        ),
+    )
+}
+
+@Preview(name = "Home Result Saved", showBackground = true)
+@Composable
+private fun HomeResultSavedPreview() {
+    HomeScreenPreviewShell(
+        uiState = CompressionUiState.ResultReady(
+            sourceFile = File("Lamaran Kerja Yulti.pdf"),
+            documentInfo = PdfDocumentInfo(
+                displayName = "Lamaran Kerja Yulti.pdf",
+                sizeBytes = 2_450_000L,
+                pageCount = 6,
+            ),
+            targetBytes = 500_000L,
+            grayscaleEnabled = false,
+            exportState = ResultExportState.SAVED,
+            result = CompressionResult(
+                outputFile = File("Lamaran Kerja Yulti_compressed.pdf"),
+                originalBytes = 2_450_000L,
+                compressedBytes = 468_000L,
+                pageCount = 6,
+                status = CompressionStatus.TEXT_PRESERVED,
             ),
         ),
     )
